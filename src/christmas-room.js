@@ -1,0 +1,246 @@
+import { rpc } from "./api.js";
+import { errorText, locale, t } from "./i18n.js";
+import { themeCharacters } from "./characters.js";
+import { mountChristmasTree, ornamentIcons } from "./christmas-tree-stage.js";
+
+const gameErrors = {
+  "This room is not accepting guests.": "notOpen",
+  "The tree is closed.": "treeClosed",
+  "Choose an ornament and a Christmas message.": "treePickMessage",
+  "Choose a Christmas message.": "treePickMessage",
+  "The tree room is full.": "treeFull",
+  "You already added an ornament.": "treeAlreadyDecorated",
+  "The remaining spots are reserved for guests.": "treeReserved",
+  "This spot was just taken.": "treeTaken",
+  "Wait until every guest is done.": "treeNotReady",
+  "You cannot decorate this tree.": "treeCannotDecorate",
+};
+
+export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosphere, onExit }) {
+  let view, room, selected, state, timer, stage, epoch = 0, pending = false;
+  let lastDecor = "", nextPoll = 0, appliedPoll = 0;
+  const back = () => `<button class="back" data-tree-action="back">${t("back")}</button>`;
+  const error = () => '<p class="error tree-error" role="alert" hidden></p>';
+  const call = async (name, args) => (await rpc(name, args)).data;
+  const roomInput = () => `<label>${t("roomId")}<span class="room-number-input"><span>PID-</span><input name="room" inputmode="numeric" pattern="[0-9]+" required value="${room.replace(/\D/g, "")}" placeholder="10020"></span></label>`;
+  const nameInput = () => `<label>${t("yourName")}<input name="name" required maxlength="32" autocomplete="nickname"></label>`;
+  const passwordInput = creating => `<label>${t("password")}<input type="password" name="password" required minlength="4" autocomplete="${creating ? "new-password" : "current-password"}"></label>`;
+  const showError = failure => {
+    const target = app.querySelector("dialog[open] .tree-error") ?? app.querySelector(".tree-error");
+    if (target) {
+      target.textContent = gameErrors[failure.message] ? t(gameErrors[failure.message]) : errorText(failure);
+      target.hidden = false;
+    }
+  };
+
+  function dispose() {
+    epoch++;
+    clearTimeout(timer);
+    stage?.destroy();
+    stage = null;
+    view = null;
+    state = null;
+    lastDecor = "";
+    pending = false;
+    document.body.classList.remove("tree-lobby", "tree-interior");
+  }
+
+  function enter(linkRoom = "") {
+    dispose();
+    room = /^PID-\d+$/.test(linkRoom) ? linkRoom : "";
+    selected = themeCharacters("christmas")[0]?.id;
+    view = "roles";
+    drawForm();
+  }
+
+  function drawForm() {
+    if (view === "roles") {
+      app.innerHTML = `<section class="panel">${back()}<h1>${t("treeTitle")}</h1><p>${t("treeIntro")}</p><div class="roles">${["guest", "host"].map(role => `<button class="role ${role}" data-tree-action="${role}"><span class="symbol"><img alt="" src="${asset("role-" + role + ".png")}"></span><strong>${t(role)}</strong></button>`).join("")}</div></section>`;
+      return;
+    }
+    const guest = view === "guest";
+    const creating = view === "create";
+    const createOrOpen = creating ? "open" : "create";
+    const characters = guest ? `<div><span class="field-label">${t("chooseCharacter")}</span><div class="characters">${themeCharacters("christmas").map(character => `<button class="character ${selected === character.id ? "selected" : ""}" type="button" data-tree-character="${character.id}" aria-pressed="${selected === character.id}">${avatar(character.id)}<span>${esc(character.name[locale()])}</span></button>`).join("")}</div></div>` : "";
+    app.innerHTML = `<section class="panel">${back()}<h1>${t("treeTitle")}</h1><form class="stack" data-tree-form="${view}">${creating ? "" : roomInput()}${guest || creating ? nameInput() : ""}${guest ? characters : passwordInput(creating)}${error()}<button class="primary wide">${t(guest ? "join" : creating ? "create" : "enter")}</button></form>${guest ? "" : `<button class="back" data-tree-action="${createOrOpen}">${t(creating ? "existing" : "create")}</button>`}</section>`;
+  }
+
+  async function fetchTree() {
+    const activeEpoch = epoch;
+    const request = ++nextPoll;
+    const updated = await call("tree_room_snapshot", { p_room: room });
+    if (activeEpoch !== epoch || request < appliedPoll) return;
+    appliedPoll = request;
+    const phaseChanged = state?.phase !== updated.phase;
+    state = updated;
+    if (phaseChanged && (!stage || state.phase === "waiting")) {
+      stage?.destroy();
+      stage = null;
+      lastDecor = "";
+      drawRoom();
+    } else refreshRoom();
+  }
+
+  async function poll() {
+    const activeEpoch = epoch;
+    try { await fetchTree(); } catch (failure) { if (activeEpoch === epoch) showError(failure); }
+    if (activeEpoch === epoch) timer = setTimeout(poll, 5000);
+  }
+
+  function drawRoom() {
+    const waiting = state.phase === "waiting";
+    document.body.style.setProperty("--tree-lobby-wide", `url("${asset("christmas.png")}")`);
+    document.body.style.setProperty("--tree-lobby-portrait", `url("${asset("christmas-mobile.png")}")`);
+    document.body.classList.toggle("tree-lobby", waiting);
+    document.body.classList.toggle("tree-interior", !waiting);
+    music.setTrack("christmas");
+    setAtmosphere(waiting ? "christmas" : "");
+    app.innerHTML = `<section class="tree-room">${back()}<div class="tree-heading"><p class="eyebrow">${esc(room)}</p><h1>${t("treeTitle")}</h1><p data-tree-status></p></div>
+      ${waiting ? `<div class="tree-lobby-roster" data-tree-roster></div>${state.host ? `<div class="share"><input readonly type="text" aria-label="${t("roomId")}" value="${esc(location.href)}"><button class="secondary" data-tree-action="copy">${t("copy")}</button></div><button class="primary" data-tree-action="start">${t("treeStart")}</button>` : ""}` : `<div class="tree-frame"><div class="tree-stage"><div class="tree-canvas" aria-hidden="true"></div><button type="button" class="tree-star-spot" data-tree-action="view-star" aria-label="${t("treeViewStar")}" hidden><span class="tree-name-label" aria-hidden="true"></span></button>${Array.from({ length: 35 }, (_, slot) => `<button type="button" class="tree-slot" data-tree-slot="${slot}" hidden><span class="tree-slot-mark" aria-hidden="true">+</span><span class="tree-name-label" aria-hidden="true" hidden></span></button>`).join("")}</div><div class="tree-controls"><button class="tree-arrow" data-tree-action="left" aria-label="${t("treeLeft")}">←</button><span data-tree-count></span><button class="tree-arrow" data-tree-action="right" aria-label="${t("treeRight")}">→</button></div></div>
+        ${state.host ? '<div class="room-actions"><button class="primary" data-tree-action="star"></button></div>' : ""}<dialog class="tree-dialog"></dialog>`}
+      ${error()}</section>`;
+    if (!waiting) stage = mountChristmasTree(app.querySelector(".tree-stage"));
+    refreshRoom();
+  }
+
+  function refreshRoom() {
+    const status = app.querySelector("[data-tree-status]");
+    if (!status) return;
+    if (state.phase === "waiting") {
+      status.textContent = t("treeWaiting", { count: state.members.length });
+      const roster = app.querySelector("[data-tree-roster]");
+      const ids = state.members.join(",");
+      if (roster.dataset.ids !== ids) {
+        roster.dataset.ids = ids;
+        roster.innerHTML = state.members.map(id => avatar(id)).join("");
+      }
+      return;
+    }
+    const finished = state.phase === "finished";
+    const spotsLeft = 35 - state.ornaments.length;
+    const guestSpotsNeeded = state.members.length - state.done_count;
+    const canDecorate = !finished && !state.done && (!state.host || spotsLeft > guestSpotsNeeded);
+    status.textContent = t(finished ? "treeFinished" : state.host && !canDecorate && !state.ready ? "treeWaitDone" : state.done ? "treeDoneWaiting" : "treeChooseSpot");
+    const count = app.querySelector("[data-tree-count]");
+    count.textContent = t("treeSlots", { count: state.ornaments.length });
+    const action = app.querySelector(".room-actions button");
+    if (action) {
+      action.textContent = t("treeStarProgress", { done: state.done_count, total: state.members.length });
+      action.hidden = finished;
+      action.disabled = !state.ready;
+    }
+    const starButton = app.querySelector(".tree-star-spot");
+    starButton.hidden = !state.star;
+    starButton.querySelector(".tree-name-label").textContent = state.star?.name ?? "";
+    const ornaments = new Map(state.ornaments.map(ornament => [ornament.slot, ornament]));
+    for (const button of app.querySelectorAll("[data-tree-slot]")) {
+      const slot = Number(button.dataset.treeSlot);
+      const ornament = ornaments.get(slot);
+      button.disabled = !ornament && !canDecorate;
+      button.setAttribute("aria-label", ornament ? t("treeViewSpot", { name: ornament.name }) : t("treeAddSpot", { slot: slot + 1 }));
+    }
+    const signature = JSON.stringify([state.ornaments, finished]);
+    if (lastDecor !== signature) {
+      lastDecor = signature;
+      stage?.set(state.ornaments, finished);
+    }
+  }
+
+  function openSpot(slot, addStar = false) {
+    const dialog = app.querySelector(".tree-dialog");
+    const ornament = slot === "star" ? state.star : state.ornaments.find(item => item.slot === slot);
+    if (ornament) {
+      dialog.innerHTML = `<p class="tree-ornament-icon">${slot === "star" ? "⭐" : ornamentIcons[ornament.kind]}</p><h2 class="tree-message">${esc(ornament.message)}</h2><button class="secondary" data-tree-action="close">${t("back")}</button>`;
+    } else {
+      dialog.innerHTML = `<form class="stack" data-tree-form="${addStar ? "star" : "ornament"}" data-slot="${slot}"><h2>${t(addStar ? "treeStar" : "treeAdd")}</h2>${addStar ? "" : `<fieldset><legend>${t("treeOrnament")}</legend><div class="tree-ornament-picker">${ornamentIcons.map((icon, kind) => `<label><input type="radio" name="kind" value="${kind}" ${kind === 0 ? "checked" : ""}><span title="${t("treeKind" + kind)}" aria-label="${t("treeKind" + kind)}">${icon}</span></label>`).join("")}</div></fieldset>`}<label>${t("treeMessage")}<select name="message" required><option value="">${t("treePickMessage")}</option>${state.messages.map(message => `<option value="${esc(message)}">${esc(message)}</option>`).join("")}</select></label>${error()}<button class="primary">${t("treeAttach")}</button><button type="button" class="back" data-tree-action="close">${t("back")}</button></form>`;
+    }
+    dialog.showModal();
+  }
+
+  app.addEventListener("input", event => {
+    if (view && event.target.name === "room") event.target.value = event.target.value.replace(/\D/g, "");
+  });
+
+  app.addEventListener("submit", async event => {
+    const form = event.target;
+    if (!form.matches("[data-tree-form]")) return;
+    event.preventDefault();
+    if (pending) return;
+    pending = true;
+    const activeEpoch = epoch;
+    const fields = new FormData(form);
+    const kind = form.dataset.treeForm;
+    const button = form.querySelector(".primary");
+    button.disabled = true;
+    try {
+      if (kind === "ornament" || kind === "star") {
+        const details = { p_room: room, p_message: fields.get("message") };
+        if (kind === "star") await call("control_tree_room", { ...details, p_action: "star" });
+        else await call("decorate_tree_room", { ...details, p_slot: Number(form.dataset.slot), p_kind: Number(fields.get("kind")) });
+        if (activeEpoch !== epoch) return;
+        form.closest("dialog").close();
+        await fetchTree();
+      } else {
+        const code = kind === "create" ? await call("create_tree_room", { p_password: fields.get("password"), p_name: fields.get("name") }) : `PID-${fields.get("room")}`;
+        if (kind === "guest") await call("join_tree_room", { p_room: code, p_character: selected, p_name: fields.get("name") });
+        if (kind === "open") await call("unlock_tree_room", { p_room: code, p_password: fields.get("password") });
+        if (activeEpoch !== epoch) return;
+        room = code;
+        view = "room";
+        const url = new URL(location.pathname, location.origin);
+        url.searchParams.set("room", room);
+        url.searchParams.set("version", "tree");
+        history.replaceState(null, "", url);
+        await poll();
+      }
+    } catch (failure) {
+      if (activeEpoch === epoch) showError(failure);
+    } finally {
+      if (activeEpoch === epoch) pending = false;
+      button.disabled = false;
+    }
+  });
+
+  app.addEventListener("click", async event => {
+    if (!view) return;
+    const chosen = event.target.closest("[data-tree-character]");
+    if (chosen) {
+      selected = Number(chosen.dataset.treeCharacter);
+      for (const button of app.querySelectorAll("[data-tree-character]")) {
+        const active = Number(button.dataset.treeCharacter) === selected;
+        button.classList.toggle("selected", active);
+        button.setAttribute("aria-pressed", String(active));
+      }
+      return;
+    }
+    const spot = event.target.closest("[data-tree-slot]");
+    if (spot && !spot.disabled) { openSpot(Number(spot.dataset.treeSlot)); return; }
+    const action = event.target.closest("[data-tree-action]")?.dataset.treeAction;
+    if (action === "back") {
+      if (view === "roles" || view === "room") onExit();
+      else { view = "roles"; drawForm(); }
+    } else if (["guest", "create", "open", "host"].includes(action)) {
+      view = action === "host" ? (room ? "open" : "create") : action;
+      drawForm();
+    } else if (action === "left" || action === "right") stage?.rotate(action === "left" ? -1 : 1);
+    else if (action === "star" && state.host && state.ready) openSpot("star", true);
+    else if (action === "view-star" && state.star) openSpot("star");
+    else if (action === "close") app.querySelector(".tree-dialog")?.close();
+    else if (action === "copy") {
+      try { await navigator.clipboard.writeText(location.href); } catch { app.querySelector(".share input")?.select(); }
+    } else if (action === "start" && !pending) {
+      pending = true;
+      const activeEpoch = epoch;
+      try {
+        await call("control_tree_room", { p_room: room, p_action: action });
+        if (activeEpoch === epoch) await fetchTree();
+      } catch (failure) { if (activeEpoch === epoch) showError(failure); }
+      finally { if (activeEpoch === epoch) pending = false; }
+    }
+  });
+
+  return { enter, dispose, redraw() {
+    if (view === "room" && state) { stage?.destroy(); stage = null; lastDecor = ""; drawRoom(); }
+    else if (view) drawForm();
+  } };
+}

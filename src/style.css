@@ -1410,3 +1410,70 @@ img.v3-ball{width:34px;height:34px;background:none;border:0;border-radius:50%;bo
 @keyframes answer-result-fade { 0%,100% { transform:translateX(-50%); opacity:0; } 12%,85% { transform:translateX(-50%); opacity:1; } }
 .v3-hidden-answer .answer-copy { filter:blur(12px); opacity:.65; user-select:none; pointer-events:none; letter-spacing:3px; }
 .v3-hidden-answer:disabled { cursor:default; }
+
+body.tree-lobby { background: #e6f4f3 var(--tree-lobby-wide) center / 100% 100% fixed; }
+body.tree-interior {
+  background:
+    radial-gradient(ellipse at 50% 35%, #b77748aa, transparent 62%),
+    radial-gradient(ellipse at 50% 65%, transparent 20%, #2f1a17ac 95%),
+    repeating-linear-gradient(90deg, #623b29 0 2px, #704634 3px 4px, #7d5039 5px 48px, #6d4231 49px 52px);
+}
+@media (orientation:portrait) { body.tree-lobby { background-image:var(--tree-lobby-portrait); } }
+@media (hover:none) { body.tree-lobby { background-attachment:scroll; } }
+.tree-room { width:min(100%, 630px); margin:auto; text-align:center; }
+.tree-room .back { display:block; }
+.tree-heading { display:block; padding:16px 20px; margin:0 auto 13px; border-radius:24px;
+  color:#361d1e; background:#fff0ddf2; box-shadow:0 12px 32px #24110f38; }
+.tree-heading h1 { font-size:clamp(28px,6vw,48px); line-height:1; color:#81323c; margin:.16em 0; }
+.tree-heading p { margin:.3em 0; }
+.tree-lobby-roster { min-height:180px; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:9px;
+  padding:18px; margin-bottom:16px; border-radius:24px; background:#ffffffbb; border:1px solid #ffffffdd; }
+.tree-lobby-roster img { width:48px; height:48px; object-fit:contain; }
+.tree-frame { max-width:540px; margin:auto; border:1px solid #ffd69e58; border-radius:30px;
+  background:radial-gradient(ellipse at 50% 30%, #dc9a5c4d, transparent 60%), #3e251eb0;
+  box-shadow:0 18px 45px #200f13aa,inset 0 1px 0 #ffdead42; }
+.tree-stage { position:relative; width:100%; aspect-ratio:480 / 560; isolation:isolate; }
+.tree-canvas, .tree-canvas canvas { position:absolute; inset:0; width:100% !important; height:100% !important; }
+.tree-slot, .tree-star-spot { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center;
+  width:clamp(29px,8vw,48px); height:clamp(29px,8vw,48px); padding:0; border-radius:50%;
+  border:1px solid #fff1bd9c; background:#092a20c7; color:#fff1bd; font:900 20px/1 Nunito,sans-serif; }
+.tree-slot[hidden], .tree-star-spot[hidden] { display:none; }
+.tree-slot:focus-visible, .tree-star-spot:focus-visible { outline:3px solid #fff1bd; outline-offset:3px; }
+.tree-slot:disabled { opacity:.28; cursor:default; }
+.tree-filled-slot { background:transparent; border-color:transparent; }
+.tree-filled-slot:hover { border-color:#fff1bdaa; }
+.tree-star-spot { left:50%; top:10.18%; z-index:25; border:0; background:transparent; min-width:44px; min-height:44px; }
+.tree-controls { display:grid; grid-template-columns:52px 1fr 52px; align-items:center; gap:12px; color:#fff2d6; padding:0 18px 17px; }
+.tree-arrow { color:#fff2d6; border:1px solid #ffe7b86e; border-radius:18px; background:#724f35; min-height:48px; font-size:25px; }
+.tree-room > .back { color:#3e222a; background:#fff0dd; padding:8px 14px; border-radius:20px; margin-bottom:10px; }
+.tree-room > .error { background:#fff3ec; padding:8px; border-radius:12px; }
+.tree-dialog { width:min(92vw,410px); color:#371f26; background:#fff5e6; border:1px solid #fff; padding:22px; border-radius:24px; }
+.tree-dialog { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); overflow:auto; }
+.tree-dialog input, .tree-dialog select, .tree-room input { font-size:16px; }
+.tree-dialog::backdrop { background:#251712b0; }
+.tree-dialog h2 { margin:0; color:#81323c; }
+.tree-dialog fieldset { border:0; margin:0; padding:0; }
+.tree-ornament-picker { display:flex; justify-content:space-between; gap:4px; }
+.tree-ornament-picker label { display:grid; justify-items:center; gap:3px; cursor:pointer; font-size:23px; }
+.tree-message { white-space:pre-wrap; overflow-wrap:anywhere; }
+.tree-ornament-icon { font-size:48px; margin:0; }
+.tree-name-label {
+  position:absolute;
+  top:calc(50% + clamp(9px, 2.8vw, 17px));
+  left:50%;
+  transform:translateX(-50%);
+  display:block;
+  width:max-content;
+  max-width:clamp(38px, 12vw, 76px);
+  padding:2px 4px;
+  border-radius:2px;
+  background:rgb(58 58 58 / 80%);
+  color:#fff;
+  font:700 clamp(9px, 2.2vw, 12px)/1.2 Nunito,sans-serif;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  white-space:nowrap;
+  pointer-events:none;
+}
+.tree-name-label[hidden], .tree-slot-mark[hidden] { display:none; }
+.tree-star-spot .tree-name-label { top:calc(50% + clamp(15px,4vw,27px)); }

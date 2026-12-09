@@ -1,3 +1,4 @@
+import { createChristmasRooms } from "./christmas-room.js";
 import "./style.css";
 import {createBallRooms} from "./pass-the-ball.js";
 import {V2_BACKGROUNDS} from './v2-assets.js';
@@ -112,13 +113,16 @@ function roleSelection() {
       `<p class="eyebrow">${esc(roomId)}</p><h1>${t("comeIn")}</h1><p class="muted">${t("joiningHow")}</p>`;
 }
 const ballRooms=createBallRooms({app,esc,avatar,music,setAtmosphere,onExit:()=>{roomId='';history.replaceState(null,'',location.pathname);home();}});
+const christmasRooms = createChristmasRooms({app, esc, avatar, music, asset, setAtmosphere,
+  onExit() { roomId = ""; history.replaceState(null, "", location.pathname); home(); }});
 function home(){
   ballRooms.dispose();
+  christmasRooms.dispose();
   roleSelection();
   if(roomId)return;
   currentView='home';
   app.querySelector('.hero').classList.add('version-hero');
-  app.querySelector('.roles').outerHTML=`<section class="room-versions" aria-label="${t('v3ChooseRoom')}">${['v1','v2','v3'].map((version,i)=>`<button type="button" class="try-v2 version-card" data-action="choose-${version}"><span class="version-number">0${i+1}</span><span><strong>${t('v3Room'+(i+1))}</strong><small>${t('v3RoomNote'+(i+1))}</small></span><span class="version-arrow">↗</span></button>`).join('')}</section>`;
+  app.querySelector('.roles').outerHTML=`<section class="room-versions" aria-label="${t('v3ChooseRoom')}">${['v1','v2','v3','tree'].map((version,i)=>`<button type="button" class="try-v2 version-card" data-action="choose-${version}"><span class="version-number">0${i+1}</span><span><strong>${t(version==='tree'?'treeTitle':'v3Room'+(i+1))}</strong><small>${t(version==='tree'?'treeIntro':'v3RoomNote'+(i+1))}</small></span><span class="version-arrow">↗</span></button>`).join('')}</section>`;
 }
 function characterPicker() {
   const group = guestRoom ? roomCharacters(guestRoom) : [];
@@ -283,6 +287,7 @@ function redrawLanguage() {
     signature = "";
     renderRoom();
   } else if (currentView === "v3") ballRooms.redraw();
+  else if (currentView === "tree") christmasRooms.redraw();
   else if (currentView === "roles") roleSelection();
   else if (currentView === "guest") guestForm();
   else if (currentView === "host") hostForm(false);
@@ -321,7 +326,24 @@ document.querySelectorAll("[data-language]").forEach((button) =>
 async function loadImage(src) {
   const image = new Image();
   image.src = src;
-  await image.decode();
+  if (typeof image.decode === "function") {
+    try {
+      await image.decode();
+      return image;
+    } catch (error) {
+      // Safari can reject decode() for an image it can still display.
+      if (image.complete) {
+        if (image.naturalWidth) return image;
+        throw error;
+      }
+    }
+  }
+  if (image.complete && image.naturalWidth) return image;
+  if (image.complete) throw Error(t("loadError"));
+  await new Promise((resolve, reject) => {
+    image.addEventListener("load", resolve, { once: true });
+    image.addEventListener("error", () => reject(Error(t("loadError"))), { once: true });
+  });
   return image;
 }
 const versionLoads=new Map(), decodedImages=new Map();
@@ -330,17 +352,17 @@ async function preload(type) {
   if(versionLoads.has(type))return versionLoads.get(type);
   currentView='loading';
   app.innerHTML = `<section class="loader"><h2>${t("loadingTitle")}</h2><div class="loader-track" role="progressbar" aria-label="${t("loading")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-fill" style="width:0%"></div></div><p>${t("loading")}</p></section>`;
-  const images=[...characters.filter(c=>type==='v1'?c.id<40:c.id>=40).map(c=>c.file),
-    ...(type==='v1'?themes.flatMap(({id})=>[`${id}.png`,`${id}-mobile.png`]):type==='v2'?Object.values(V2_BACKGROUNDS):['volleyball-v3.svg']),
+  const images=[...(type==='tree'?roomCharacters({theme:'christmas'}):characters.filter(c=>type==='v1'?c.id<40:c.id>=40)).map(c=>c.file),
+    ...(type==='v1'?themes.flatMap(({id})=>[`${id}.png`,`${id}-mobile.png`]):type==='v2'?Object.values(V2_BACKGROUNDS):type==='tree'?['christmas.png','christmas-mobile.png']:['volleyball-v3.svg']),
     'role-guest.png','role-host.png','medal-gold.svg','medal-silver.svg','medal-bronze.svg'];
-  const tracks=MUSIC_TRACKS.filter(track=>type==='v1'||['lobby','forest','podium'].includes(track));
+  const tracks=MUSIC_TRACKS.filter(track=>type==='v1'||(type==='tree'?['lobby','christmas'].includes(track):['lobby','forest','podium'].includes(track)));
   const total=images.length+tracks.length;let done=0;
   const loaded=()=>{const progress=Math.round(++done/total*100);document.querySelector('.loader-fill')?.style.setProperty('width',`${progress}%`);document.querySelector('.loader-track')?.setAttribute('aria-valuenow',progress);};
   const promise=Promise.all([...images.map(async name=>{if(!decodedImages.has(name))decodedImages.set(name,await loadImage(asset(name)));loaded();}),music.preload(audioUrl,loaded,tracks)]).catch(()=>{versionLoads.delete(type);throw Error(t('loadError'));});
   versionLoads.set(type,promise);await promise;
 }
 async function chooseVersion(type){
-  try{await preload(type);if(type==='v3'){clearRoom();currentView='v3';ballRooms.enter(roomId);}else{hostType=type;roleSelection();}}
+  try{await preload(type);if(type==='tree'){clearRoom();currentView='tree';christmasRooms.enter(roomId);}else if(type==='v3'){clearRoom();currentView='v3';ballRooms.enter(roomId);}else{hostType=type;roleSelection();}}
   catch(error){home();toast(errorText(error,'loadError'));}
 }
 async function poll() {
@@ -687,7 +709,7 @@ async function submitAnswer(choice, elapsedMs) {
   }
 }
 app.addEventListener("click", async (e) => {
-  if(currentView==='v3')return;
+  if(currentView==='v3'||currentView==='tree')return;
   const elapsedMs = responseClock.elapsed();
   const character = e.target.closest("[data-character]");
   if (character) {
@@ -804,7 +826,7 @@ app.addEventListener("change", async (e) => {
   }
 });
 app.addEventListener("submit", async (e) => {
-  if(currentView==='v3')return;
+  if(currentView==='v3'||currentView==='tree')return;
   e.preventDefault();
   if (e.target.id === 'guess-form') { await submitItem(e.target); return; }
   if (busy) return;
@@ -894,7 +916,8 @@ async function boot() {
     home();
     music.setTrack('lobby');
     music.preload(audioUrl,()=>{},['lobby']).catch(()=>{});
-    if(new URLSearchParams(location.search).get('version')==='v3')await chooseVersion('v3');
+    const requestedVersion=new URLSearchParams(location.search).get('version');
+    if(requestedVersion==='v3'||requestedVersion==='tree')await chooseVersion(requestedVersion);
     else if(roomId){const info=await call('room_info',{p_room:roomId});await chooseVersion(info.data.type||'v1');}
   } catch (error) {
     app.innerHTML = `<section class="loader"><p class="error">${esc(errorText(error,"loadError"))}</p><button class="primary" id="retry">${t("retry")}</button></section>`;
