@@ -1454,7 +1454,31 @@ body.tree-interior {
 .tree-room > .error { background:#fff3ec; padding:8px; border-radius:12px; }
 .tree-dialog { width:min(92vw,410px); color:#371f26; background:#fff5e6; border:1px solid #fff; padding:22px; border-radius:24px; }
 .tree-dialog { max-height:calc(100vh - 24px); max-height:calc(100dvh - 24px); overflow:auto; }
-.tree-dialog input, .tree-dialog select, .tree-room input { font-size:16px; }
+.tree-dialog input, .tree-room input { font-size:16px; }
+.tree-dialog select[name="message"] {
+  appearance:none;
+  display:block;
+  width:100%;
+  min-height:48px;
+  margin-top:8px;
+  padding:12px 42px 12px 14px;
+  border:1px solid #dcbba7;
+  border-radius:12px;
+  background-color:#fffaf0;
+  background-image:linear-gradient(45deg, transparent 50%, #81323c 50%),
+    linear-gradient(135deg, #81323c 50%, transparent 50%);
+  background-position:right 19px center, right 13px center;
+  background-size:6px 6px;
+  background-repeat:no-repeat;
+  color:#371f26;
+  font:600 16px/1.35 "DM Sans", sans-serif;
+}
+.tree-dialog select[name="message"]:invalid { color:#745652; }
+.tree-dialog select[name="message"]:focus-visible {
+  border-color:#81323c;
+  outline:2px solid #81323c;
+  outline-offset:2px;
+}
 .tree-dialog::backdrop { background:#251712b0; }
 .tree-dialog h2 { margin:0; color:#81323c; }
 .tree-dialog fieldset { border:0; margin:0; padding:0; }
