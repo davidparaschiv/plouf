@@ -17,7 +17,7 @@ The supplied project URL and public key are in ignored `.env.local`. For another
 
 The app needs **anonymous sign-ins enabled** in the project's Authentication settings. Both hosts and guests get a persistent anonymous Supabase identity; no email or login form is needed. Keep that browser identity to retain access to a room. V1/V2 hosts can also regain access on another device with the room password; V3 uses the workspace host password. Configure the Auth site URL as `https://plouf.space`.
 
-The migration under `supabase/migrations/` creates the private tables and the transactional RPC API. Do not add the `private` schema to exposed API schemas. All passwords use the same server-side format: a SHA-256 hex digest followed by salted bcrypt. Migration `202611120007_hash_room_passwords.sql` converts historical V1/V2 room passwords (and internal V3 room credentials) in place without changing their original values for sign-in. New room writes are hashed automatically. Existing V3 workspace/classroom hashes are retained without rehashing. The legacy private room column remains named `password` for creation-API compatibility but contains only hashes; clients cannot read that table or the answer keys.
+The migration under `supabase/migrations/` creates the private tables and the transactional RPC API. Do not add the `private` schema to exposed API schemas. All passwords use the same server-side format: a SHA-256 hex digest followed by salted bcrypt. Migration `202611120007_hash_room_passwords.sql` converts historical V1/V2 room passwords (and internal V3 room credentials) in place without changing their original values for sign-in. New room writes are hashed automatically. Existing V3 workspace hashes are retained without rehashing. Classroom passwords were removed separately. The legacy private room column remains named `password` for creation-API compatibility but contains only hashes; clients cannot read that table or the answer keys.
 
 The sync script needs one **personal access token**, supplied through the process environment variable `PLOUF_SECRET_SUPABASE`. Create it at https://supabase.com/dashboard/account/tokens with access to this project's migrations (read/write) and Edge Functions (read/write). This is a deployment token, not the project's `sb_secret_` API key. No database password or CLI login is needed.
 
@@ -162,14 +162,66 @@ Apply `202611110009_v2_plush_characters.sql` before deploying the V2 plush set. 
 
 ### Rooms V3 — Pass the Ball
 
-The home page selects Rooms V1, Rooms V2 or Pass the Ball, then Guest/Host. V3 Guest mode uses its own persistent anonymous browser session, separate from Host/V1/V2 access, so selecting Guest is not blocked by having hosted earlier in that browser. For V3 hosts, select a workspace from a dropdown and enter its host password, or create a workspace with a unique name and password. Room creation then lets the host reuse a classroom without entering its password, or choose New and set a classroom name and guest password. Room creation has no separate room password.
+The home page selects Rooms V1, Rooms V2 or Pass the Ball, then Guest/Host. V3 Guest mode uses its own persistent anonymous browser session, separate from Host/V1/V2 access, so selecting Guest is not blocked by having hosted earlier in that browser. For V3 hosts, select a workspace from a dropdown and enter its host password, or create a workspace with a unique name and password. Room creation then lets the host reuse a classroom, or choose New and enter a classroom name. Room creation has no separate room password.
 
-V3 guests select a workspace without its password. Its classroom dropdown loads automatically; the guest enters only the classroom password, then finds a room, enters a name and chooses a plush. Every version rejects a room of another type with “Room has other type: V1/V2/V3”. V3 also rejects a room from another classroom with “Room created for different classroom.” Both messages are translated in French, and the V3 backend enforces the classroom boundary even if the browser previously accessed other classrooms.
+V3 guests select a workspace without its password. Its classroom dropdown loads automatically; the guest selects a classroom, then finds a room, enters a name and chooses a plush. Every version rejects a room of another type with “Room has other type: V1/V2/V3”. V3 also rejects a room from another classroom with “Room created for different classroom.” Both messages are translated in French, and the V3 backend enforces the classroom boundary even if the browser previously accessed other classrooms.
 
 The private tables are `workspace_v3`, `workspace_hosts_v3`, `classrooms_v3`, `presets_v3`, `classroom_access_v3` and `games_v3`. Room IDs come from the shared PID counter and carry `type = 'v3'`. Presets are shared within a workspace. Questions can be authored with the same Manual/Import JSON editor as V1; a separate downloadable V3 JSON example contains four English questions with `Q`, `C`, `W1`, `W2`, `W3`. Workspace names are unique globally; classroom and preset names are unique within their workspace, ignoring case and outer whitespace.
 
 Two to thirty guests can play. Questions follow JSON order; answer choices and their four colors are independently shuffled using secure randomness and remain fixed for each turn. All players see the question; only the holder and host receive answer texts. Other guests see four strongly blurred, disabled placeholders. The holder has twenty seconds, gains 100 team points on a correct answer, then chooses another player without a passing deadline. Wrong answers/timeouts reset the team score and move to the next question with a random holder. Failing the final question ends the game. Classroom records update immediately when beaten, saving their achievement time. Equal records rank by earliest achievement; tying an existing record never changes its timestamp. The final correct answer or the host’s Finish Game ends the session and shows every classroom in that workspace ranked by its all-time best. The final screen separately shows the current game’s team score. There is intentionally no disconnect recovery.
 
-Apply all prepared V3 migrations, from `202611120001_pass_the_ball.sql` through `202611120006_next_question_after_failure.sql`, through the usual Supabase sync workflow before using V3. The sync script applies these migrations when explicitly run; frontend deployment does not apply them. The migrations preserve classroom scores. Existing classroom guest passwords are retained; an existing workspace inherits a former classroom host password (the first classroom by ID). A previously passwordless workspace without classrooms receives its password on its first host sign-in. The dark-blue textured V3 scene is rendered in CSS, so it needs no image download; room-specific portraits, backgrounds and music load after selecting a room version. The homepage loads only its needed lobby music and language/catalog metadata; V3 also preloads its volleyball.
+Apply all prepared V3 migrations, from `202611120001_pass_the_ball.sql` through `202612090001_remove_classroom_passwords.sql`, through the usual Supabase sync workflow before using V3. The sync script applies these migrations when explicitly run; frontend deployment does not apply them. The migrations preserve classroom scores. The classroom password removal migration drops guest password hashes. An existing workspace may have inherited a former classroom host password (the first classroom by ID). A previously passwordless workspace without classrooms receives its password on its first host sign-in. The dark-blue textured V3 scene is rendered in CSS, so it needs no image download; room-specific portraits, backgrounds and music load after selecting a room version. The homepage loads only its needed lobby music and language/catalog metadata; V3 also preloads its volleyball.
 
 V3 answer results rise from the bottom for the host and every guest, with localized text and emoji. The latest server result survives passing and the final question; each client displays it once. V2 scores cannot drop below zero (including the demo); a wrong guess that leaves zero displays “Reset to 0” / “Remis à 0” instead of a negative penalty.
+
+## Import a room with Python
+
+Generate one secret with `openssl rand -hex 32`. In the Supabase project
+dashboard, open **Edge Functions → Secrets** and save it as
+`PLOUF_ROOM_IMPORT_SECRET`. Both import endpoints use this value.
+Deploy with `python3 sync_supabase.py`.
+
+Run `python3 scripts/import_room.py room.json`. The client prompts for the
+endpoint secret and each mode’s password if omitted. It prints the new room ID.
+Keep the secrets and passwords out of committed payload files.
+
+V1 payload for `POST /functions/v1/create-room-v1`:
+
+```json
+{
+  "type": "v1",
+  "theme": "forest",
+  "password": "your-host-password",
+  "questions": [
+    {"Q": "What is 2 + 2?", "C": "4", "W1": "3", "W2": "5", "W3": "6"}
+  ]
+}
+```
+
+V3 payload for `POST /functions/v1/create-room-v3`:
+
+```json
+{
+  "type": "v3",
+  "workspace_name": "My workspace",
+  "classroom": {"name": "Class A"},
+  "preset": {
+    "name": "Math Quiz",
+    "questions": [
+      {"Q": "What is 2 + 2?", "C": "4", "W1": "3", "W2": "5", "W3": "6"}
+    ]
+  }
+}
+```
+
+For V3, `classroom.name` reuses a classroom in the chosen workspace when the
+name matches (ignoring case and outer spaces), or creates one when it is missing.
+You can also select a classroom or preset by supplying `{"id": "<uuid>"}` in
+the corresponding field. V3 uses an existing workspace. Both versions use the same question format
+(`Q`, `C`, `W1`, `W2`, `W3`).
+
+Direct HTTP callers must send the shared secret in `X-Plouf-Import-Secret`.
+Use `password` for the V1 host password and `workspace_password` for V3.
+A successful response is HTTP 201 with `{"room_id":"PID-10020"}`.
+To host an imported V1 room, open it in Host mode with the returned ID and the
+password you supplied. To host an imported V3 room, use its workspace password.

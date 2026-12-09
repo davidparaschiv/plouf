@@ -19,3 +19,9 @@ enable_anonymous_sign_ins = true
 
 [functions.health]
 verify_jwt = true
+
+[functions.create-room-v1]
+verify_jwt = false
+
+[functions.create-room-v3]
+verify_jwt = false
