@@ -1531,7 +1531,7 @@ body.tree-interior {
   gap:8px;
   margin-top:10px;
 }
-.tree-room-footer .back, .tree-room-code {
+.tree-room-code {
   color:#fff2d6;
   background:#39251cda;
   border-radius:16px;

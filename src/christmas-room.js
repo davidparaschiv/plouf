@@ -14,7 +14,7 @@ const gameErrors = {
   "You already added an ornament.": "treeAlreadyDecorated",
   "The remaining spots are reserved for guests.": "treeReserved",
   "This spot was just taken.": "treeTaken",
-  "Wait until every guest is done.": "treeNotReady",
+  "The star is already on the tree.": "treeStarAlreadyPlaced",
   "You cannot decorate this tree.": "treeCannotDecorate",
 };
 
@@ -161,7 +161,6 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
               <button class="tree-arrow" data-tree-action="right" aria-label="${t("treeRight")}">→</button>
             </div>
             <div class="tree-room-footer">
-              ${back()}
               <span class="tree-room-code">${esc(room)}</span>
               ${state.host ? '<div class="room-actions"><button class="primary" data-tree-action="star"></button></div>' : ""}
             </div>
@@ -193,12 +192,11 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     const canDecorate = !finished && !state.done && (!state.host || spotsLeft > guestSpotsNeeded);
     status.textContent = t(finished ? "treeFinished" : state.host && !canDecorate && !state.ready ? "treeWaitDone" : state.done ? "treeDoneWaiting" : "treeChooseSpot");
     const count = app.querySelector("[data-tree-count]");
-    count.textContent = t("treeSlots", { count: state.ornaments.length });
+    count.textContent = t("treeGuestProgress", { done: state.done_count, total: state.members.length });
     const action = app.querySelector(".room-actions button");
     if (action) {
-      action.textContent = t("treeStarProgress", { done: state.done_count, total: state.members.length });
-      action.hidden = finished;
-      action.disabled = !state.ready;
+      action.textContent = t("treeStar");
+      action.hidden = finished || !!state.star;
     }
     const starButton = app.querySelector(".tree-star-spot");
     starButton.hidden = !state.star;
@@ -210,10 +208,10 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
       button.disabled = !ornament && !canDecorate;
       button.setAttribute("aria-label", ornament ? t("treeViewSpot", { name: ornament.name }) : t("treeAddSpot", { slot: slot + 1 }));
     }
-    const signature = JSON.stringify([state.ornaments, finished]);
+    const signature = JSON.stringify([state.ornaments, !!state.star]);
     if (lastDecor !== signature) {
       lastDecor = signature;
-      stage?.set(state.ornaments, finished);
+      stage?.set(state.ornaments, !!state.star);
     }
   }
 
@@ -345,7 +343,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
       view = action === "host" ? (room ? "open" : "create") : action;
       drawForm();
     } else if (action === "left" || action === "right") stage?.rotate(action === "left" ? -1 : 1);
-    else if (action === "star" && state.host && state.ready) openSpot("star", true);
+    else if (action === "star" && state.host && state.phase === "decorating" && !state.star) openSpot("star", true);
     else if (action === "view-star" && state.star) openSpot("star");
     else if (action === "ornament-back" && !pending) {
       const form = event.target.closest("form");
