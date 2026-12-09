@@ -2,7 +2,8 @@ import { guestJoinPanel, hostJoinPanel, roomCode, roomDigits, roomNameInput } fr
 import { rpc } from "./api.js";
 import { errorText, locale, t } from "./i18n.js";
 import { themeCharacters } from "./characters.js";
-import { mountChristmasTree, ornamentIcons } from "./christmas-tree-stage.js";
+import { mountChristmasTree } from "./christmas-tree-stage.js";
+import { treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
 
 const gameErrors = {
   "This room is not accepting guests.": "notOpen",
@@ -135,7 +136,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
       ${waiting ? `<div class="tree-lobby-roster" data-tree-roster></div>${state.host ? `<div class="share"><input readonly type="text" aria-label="${t("roomId")}" value="${esc(location.href)}"><button class="secondary" data-tree-action="copy">${t("copy")}</button></div><button class="primary" data-tree-action="start">${t("treeStart")}</button>` : ""}` : `<div class="tree-frame"><div class="tree-stage"><div class="tree-canvas" aria-hidden="true"></div><button type="button" class="tree-star-spot" data-tree-action="view-star" aria-label="${t("treeViewStar")}" hidden><span class="tree-name-label" aria-hidden="true"></span></button>${Array.from({ length: 35 }, (_, slot) => `<button type="button" class="tree-slot" data-tree-slot="${slot}" hidden><span class="tree-slot-mark" aria-hidden="true">+</span><span class="tree-name-label" aria-hidden="true" hidden></span></button>`).join("")}</div><div class="tree-controls"><button class="tree-arrow" data-tree-action="left" aria-label="${t("treeLeft")}">←</button><span data-tree-count></span><button class="tree-arrow" data-tree-action="right" aria-label="${t("treeRight")}">→</button></div></div>
         ${state.host ? '<div class="room-actions"><button class="primary" data-tree-action="star"></button></div>' : ""}<dialog class="tree-dialog"></dialog>`}
       ${error()}</section>`;
-    if (!waiting) stage = mountChristmasTree(app.querySelector(".tree-stage"));
+    if (!waiting) stage = mountChristmasTree(app.querySelector(".tree-stage"), asset);
     refreshRoom();
   }
 
@@ -186,9 +187,9 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     const dialog = app.querySelector(".tree-dialog");
     const ornament = slot === "star" ? state.star : state.ornaments.find(item => item.slot === slot);
     if (ornament) {
-      dialog.innerHTML = `<p class="tree-ornament-icon">${slot === "star" ? "⭐" : ornamentIcons[ornament.kind]}</p><h2 class="tree-message">${esc(ornament.message)}</h2><button class="secondary" data-tree-action="close">${t("back")}</button>`;
+      dialog.innerHTML = `<img class="tree-ornament-icon" src="${asset(slot === "star" ? treeTopperFile : treeOrnamentFiles[ornament.kind])}" alt=""><h2 class="tree-message">${esc(ornament.message)}</h2><button class="secondary" data-tree-action="close">${t("back")}</button>`;
     } else {
-      dialog.innerHTML = `<form class="stack" data-tree-form="${addStar ? "star" : "ornament"}" data-slot="${slot}"><h2>${t(addStar ? "treeStar" : "treeAdd")}</h2>${addStar ? "" : `<fieldset><legend>${t("treeOrnament")}</legend><div class="tree-ornament-picker">${ornamentIcons.map((icon, kind) => `<label><input type="radio" name="kind" value="${kind}" ${kind === 0 ? "checked" : ""}><span title="${t("treeKind" + kind)}" aria-label="${t("treeKind" + kind)}">${icon}</span></label>`).join("")}</div></fieldset>`}<label>${t("treeMessage")}<select name="message" required><option value="">${t("treePickMessage")}</option>${state.messages.map(message => `<option value="${esc(message)}">${esc(message)}</option>`).join("")}</select></label>${error()}<button class="primary">${t("treeAttach")}</button><button type="button" class="back" data-tree-action="close">${t("back")}</button></form>`;
+      dialog.innerHTML = `<form class="stack" data-tree-form="${addStar ? "star" : "ornament"}" data-slot="${slot}"><h2>${t(addStar ? "treeStar" : "treeAdd")}</h2>${addStar ? "" : `<fieldset><legend>${t("treeOrnament")}</legend><div class="tree-ornament-picker">${treeOrnamentFiles.map((file, kind) => `<label title="${t("treeKind" + kind)}"><input type="radio" name="kind" value="${kind}" aria-label="${t("treeKind" + kind)}" ${kind === 0 ? "checked" : ""}><img src="${asset(file)}" alt=""></label>`).join("")}</div></fieldset>`}<label>${t("treeMessage")}<select name="message" required><option value="">${t("treePickMessage")}</option>${state.messages.map(message => `<option value="${esc(message)}">${esc(message)}</option>`).join("")}</select></label>${error()}<button class="primary">${t("treeAttach")}</button><button type="button" class="back" data-tree-action="close">${t("back")}</button></form>`;
     }
     dialog.showModal();
   }

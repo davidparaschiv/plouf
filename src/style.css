@@ -16,6 +16,11 @@ body {
   margin: 0;
   min-height: 100svh;
 }
+@media (any-pointer: coarse) {
+  html, body, dialog {
+    touch-action: pan-x pan-y;
+  }
+}
 button,
 input {
   font: inherit;
@@ -1453,10 +1458,14 @@ body.tree-interior {
 .tree-dialog::backdrop { background:#251712b0; }
 .tree-dialog h2 { margin:0; color:#81323c; }
 .tree-dialog fieldset { border:0; margin:0; padding:0; }
-.tree-ornament-picker { display:flex; justify-content:space-between; gap:4px; }
-.tree-ornament-picker label { display:grid; justify-items:center; gap:3px; cursor:pointer; font-size:23px; }
+.tree-ornament-picker { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; }
+.tree-ornament-picker label { position:relative; display:block; min-width:0; cursor:pointer; }
+.tree-ornament-picker input { position:absolute; width:1px; height:1px; opacity:0; }
+.tree-ornament-picker img { display:block; width:100%; aspect-ratio:1; border:1px solid #e6cbb8; border-radius:12px; background:#fffaf0; }
+.tree-ornament-picker input:checked + img { border-color:#49775c; background:#d8eee0; box-shadow:inset 0 0 0 1px #49775c; }
+.tree-ornament-picker input:focus-visible + img { outline:2px solid #81323c; outline-offset:2px; }
 .tree-message { white-space:pre-wrap; overflow-wrap:anywhere; }
-.tree-ornament-icon { font-size:48px; margin:0; }
+.tree-ornament-icon { display:block; width:96px; height:96px; margin:0; }
 .tree-name-label {
   position:absolute;
   top:calc(50% + clamp(9px, 2.8vw, 17px));
@@ -1477,3 +1486,22 @@ body.tree-interior {
 }
 .tree-name-label[hidden], .tree-slot-mark[hidden] { display:none; }
 .tree-star-spot .tree-name-label { top:calc(50% + clamp(15px,4vw,27px)); }
+body.tree-interior > header .header-note,
+body.tree-lobby > header .header-note {
+  padding:4px 9px;
+  border-radius:12px;
+}
+body.tree-interior > header .header-note { color:#fff2dc; background:#39251c; }
+body.tree-lobby > header .header-note { color:#2f4539; background:#fff8eb; }
+@media (max-width:600px) {
+  body.tree-interior > header .header-note,
+  body.tree-lobby > header .header-note {
+    display:flex;
+    position:absolute;
+    left:18px;
+    top:73px;
+    max-width:none;
+    margin:0;
+    gap:6px;
+  }
+}

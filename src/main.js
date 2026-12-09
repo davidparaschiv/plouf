@@ -1,3 +1,4 @@
+import { treeGiftFiles, treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
 import { guestJoinPanel, hostJoinPanel, roomCode as guestRoomCode, roomDigits } from "./room-join-forms.js";
 import { createChristmasRooms } from "./christmas-room.js";
 import "./style.css";
@@ -356,7 +357,7 @@ async function preload(type) {
   currentView='loading';
   app.innerHTML = `<section class="loader"><h2>${t("loadingTitle")}</h2><div class="loader-track" role="progressbar" aria-label="${t("loading")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-fill" style="width:0%"></div></div><p>${t("loading")}</p></section>`;
   const images=[...(type==='tree'?roomCharacters({theme:'christmas'}):characters.filter(c=>type==='v1'?c.id<40:c.id>=40)).map(c=>c.file),
-    ...(type==='v1'?themes.flatMap(({id})=>[`${id}.png`,`${id}-mobile.png`]):type==='v2'?Object.values(V2_BACKGROUNDS):type==='tree'?['christmas.png','christmas-mobile.png']:['volleyball-v3.svg']),
+    ...(type==='v1'?themes.flatMap(({id})=>[`${id}.png`,`${id}-mobile.png`]):type==='v2'?Object.values(V2_BACKGROUNDS):type==='tree'?['christmas.png','christmas-mobile.png',...treeOrnamentFiles,treeTopperFile,...treeGiftFiles]:['volleyball-v3.svg']),
     'role-guest.png','role-host.png','medal-gold.svg','medal-silver.svg','medal-bronze.svg'];
   const tracks=MUSIC_TRACKS.filter(track=>type==='v1'||(type==='tree'?['lobby','christmas'].includes(track):['lobby','forest','podium'].includes(track)));
   const total=images.length+tracks.length;let done=0;
@@ -926,5 +927,14 @@ async function boot() {
     app.innerHTML = `<section class="loader"><p class="error">${esc(errorText(error,"loadError"))}</p><button class="primary" id="retry">${t("retry")}</button></section>`;
     document.querySelector("#retry").onclick = () => location.reload();
   }
+}
+// Mobile Safari can ignore viewport scale limits. Cancel its pinch gesture
+// without intercepting touch scrolling or desktop zoom commands.
+if (matchMedia("(any-pointer: coarse)").matches) {
+  const preventPinch = event => {
+    if (event.cancelable) event.preventDefault();
+  };
+  document.addEventListener("gesturestart", preventPinch, { passive: false });
+  document.addEventListener("gesturechange", preventPinch, { passive: false });
 }
 boot();

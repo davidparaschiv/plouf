@@ -1,10 +1,18 @@
 import Phaser from "phaser";
 
-export const ornamentIcons = ["🔴", "🎀", "🔔", "🍬", "❄️"];
+import { treeGiftFiles, treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
 const width = 480;
 const height = 560;
 const rows = [{ y: 145, radius: 48 }, { y: 216, radius: 80 }, { y: 289, radius: 112 },
   { y: 364, radius: 142 }, { y: 438, radius: 170 }];
+
+// Five wrapping designs, each placed twice across the back and front rows.
+const gifts = [
+  [0,104,493,67,61,-.08], [3,167,490,82,63,.02], [1,236,495,61,72,-.03],
+  [4,293,490,63,69,.07], [2,362,496,76,59,.08],
+  [2,119,523,71,55,-.12], [4,181,524,57,58,-.06], [0,240,526,63,57,.03],
+  [3,301,523,78,56,-.03], [1,366,525,59,61,.10],
+];
 
 function polygon(graphics, coordinates, color, alpha = 1) {
   graphics.fillStyle(color, alpha).beginPath().moveTo(coordinates[0][0], coordinates[0][1]);
@@ -12,67 +20,7 @@ function polygon(graphics, coordinates, color, alpha = 1) {
   graphics.closePath().fillPath();
 }
 
-function star(graphics, x, y, radius) {
-  const tips = Array.from({ length: 10 }, (_, index) => {
-    const angle = index * Math.PI / 5 - Math.PI / 2;
-    const distance = radius * (index % 2 ? .46 : 1);
-    return [x + Math.cos(angle) * distance, y + Math.sin(angle) * distance];
-  });
-  for (let halo = 5; halo > 0; halo--) {
-    graphics.fillStyle(0xffc864, .06).fillCircle(x, y, radius + halo * 8);
-  }
-  polygon(graphics, tips, 0xffc35d);
-  polygon(graphics, [tips[0], tips[2], [x, y], tips[8]], 0xffedb5);
-}
-
-function drawOrnament(graphics, x, y, kind) {
-  graphics.lineStyle(1.5, 0xffd48d, .9).lineBetween(x, y - 20, x, y - 9);
-  graphics.fillStyle(0x07190f, .4).fillEllipse(x + 2, y + 9, 29, 12);
-  switch (kind) {
-    case 0:
-      graphics.fillStyle(0x8e253f).fillCircle(x, y + 1, 13);
-      graphics.fillStyle(0xde4760).fillCircle(x - 2, y - 1, 10);
-      graphics.fillStyle(0xffc7ad, .85).fillEllipse(x - 5, y - 5, 7, 4);
-      graphics.fillStyle(0xf7cb77).fillRoundedRect(x - 4, y - 14, 8, 5, 2);
-      break;
-    case 1:
-      polygon(graphics, [[x,y],[x-8,y+18],[x-4,y+11],[x-13,y+12]], 0xad3558);
-      polygon(graphics, [[x,y],[x+10,y+17],[x+7,y+9],[x+14,y+11]], 0xbd3c5b);
-      graphics.fillStyle(0xe87392).fillEllipse(x - 9, y - 2, 19, 13).fillEllipse(x + 9, y - 2, 19, 13);
-      graphics.fillStyle(0xffafbf).fillCircle(x, y, 4);
-      break;
-    case 2:
-      polygon(graphics, [[x,y-13],[x+7,y-9],[x+9,y+7],[x+14,y+11],[x-14,y+11],[x-9,y+7],[x-7,y-9]], 0xe9a64a);
-      graphics.fillStyle(0xffd88b).fillEllipse(x, y + 10, 28, 8);
-      graphics.fillStyle(0x875020).fillEllipse(x, y + 12, 21, 4);
-      graphics.fillStyle(0xffcc66).fillCircle(x, y + 15, 3);
-      graphics.lineStyle(2, 0xffefb8).lineBetween(x - 4, y - 8, x - 6, y + 4);
-      break;
-    case 3:
-      graphics.lineStyle(8, 0xffeedc).beginPath().moveTo(x - 4, y + 13)
-        .lineTo(x - 4, y - 3).arc(x + 3, y - 3, 7, Math.PI, 0).strokePath();
-      graphics.lineStyle(4, 0xbd3454);
-      for (let stripe = 0; stripe < 3; stripe++) {
-        const stripeY = y + 10 - stripe * 7;
-        graphics.lineBetween(x - 7, stripeY, x - 1, stripeY - 3);
-      }
-      graphics.lineBetween(x + 3, y - 13, x + 5, y - 7);
-      break;
-    case 4:
-      graphics.fillStyle(0xc2ffff, .20).fillCircle(x, y, 17);
-      graphics.lineStyle(2.5, 0xe1ffff);
-      for (let ray = 0; ray < 6; ray++) {
-        const angle = ray * Math.PI / 3;
-        const dx = Math.cos(angle), dy = Math.sin(angle);
-        graphics.lineBetween(x, y, x + dx * 14, y + dy * 14);
-        graphics.lineBetween(x + dx * 8, y + dy * 8, x + dx * 12 - dy * 4, y + dy * 12 + dx * 4);
-        graphics.lineBetween(x + dx * 8, y + dy * 8, x + dx * 12 + dy * 4, y + dy * 12 - dx * 4);
-      }
-      break;
-  }
-}
-
-export function mountChristmasTree(stage) {
+export function mountChristmasTree(stage, asset) {
   const buttons = [...stage.querySelectorAll("[data-tree-slot]")];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let angle = 0;
@@ -81,9 +29,20 @@ export function mountChristmasTree(stage) {
   let ornaments = new Map();
 
   class TreeScene extends Phaser.Scene {
+    preload() {
+      treeOrnamentFiles.forEach((file, kind) => this.load.image(`ornament-${kind}`, asset(file)));
+      this.load.image("tree-topper", asset(treeTopperFile));
+      treeGiftFiles.forEach((file, index) => this.load.image(`gift-${index}`, asset(file)));
+    }
+
     create() {
       this.branchArt = this.add.graphics();
+      for (const [index, x, y, giftWidth, giftHeight, angle] of gifts) {
+        this.add.image(x, y, `gift-${index}`).setDisplaySize(giftWidth, giftHeight).setRotation(angle);
+      }
       this.frontArt = this.add.graphics();
+      this.topper = this.add.image(240, 57, "tree-topper").setDisplaySize(86, 86);
+      this.ornamentSprites = buttons.map(() => this.add.image(0, 0, "ornament-0").setVisible(false));
       this.draw();
     }
 
@@ -141,10 +100,16 @@ export function mountChristmasTree(stage) {
         }
       }
 
-      if (crowned) star(front, 240, 57, 34);
-      else front.lineStyle(1, 0xeecf8c, .35).strokeCircle(240, 57, 21);
+      this.topper.setVisible(crowned);
+      if (crowned) {
+        for (let halo = 5; halo > 0; halo--) {
+          front.fillStyle(0xffc864, .06).fillCircle(240, 57, 32 + halo * 8);
+        }
+      } else {
+        front.lineStyle(1, 0xeecf8c, .35).strokeCircle(240, 57, 21);
+      }
 
-      const visibleOrnaments = [];
+
       for (const [index, button] of buttons.entries()) {
         const tier = Math.floor(index / 7);
         const row = rows[tier];
@@ -162,10 +127,14 @@ export function mountChristmasTree(stage) {
         const label = button.querySelector(".tree-name-label");
         label.textContent = ornament?.name ?? "";
         label.hidden = !ornament;
-        if (ornament && !button.hidden) visibleOrnaments.push({ x, y, depth, kind: ornament.kind });
-      }
-      for (const { x, y, kind } of visibleOrnaments.sort((a, b) => a.depth - b.depth)) {
-        drawOrnament(front, x, y, kind);
+        const sprite = this.ornamentSprites[index];
+        const file = ornament && treeOrnamentFiles[ornament.kind];
+        sprite.setVisible(!!file && !button.hidden);
+        if (file && !button.hidden) {
+          const key = `ornament-${ornament.kind}`;
+          if (sprite.texture.key !== key) sprite.setTexture(key);
+          sprite.setPosition(x, y).setDisplaySize(59, 59).setDepth(2 + depth);
+        }
       }
     }
   }
