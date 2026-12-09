@@ -17,13 +17,14 @@ class NoRedirect(HTTPRedirectHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("payload", type=Path, help="V1 or V3 JSON payload")
+    parser.add_argument("room_type", choices=("v1", "v3"), help="Which room endpoint to use")
+    parser.add_argument("payload", type=Path, help="Room JSON payload")
     args = parser.parse_args()
     try:
         payload = json.loads(args.payload.read_text(encoding="utf-8"))
-        room_type = payload.get("type") if isinstance(payload, dict) else None
-        if room_type not in ("v1", "v3"):
-            raise ValueError('The payload type must be "v1" or "v3".')
+        if not isinstance(payload, dict):
+            raise ValueError("The payload must be a JSON object.")
+        room_type = args.room_type
 
         secret_name = "PLOUF_ROOM_IMPORT_SECRET"
         secret = os.environ.get(secret_name) or getpass.getpass(f"{secret_name}: ")

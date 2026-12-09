@@ -106,8 +106,8 @@ export function createRoomHandler(type: RoomType) {
         return json({ error: "Unauthorized." }, 401);
       }
       const payload = await request.json().catch(() => null);
-      if (!object(payload) || payload.type !== type) {
-        throw new RequestError(400, `Provide a JSON object with type "${type}".`);
+      if (!object(payload)) {
+        throw new RequestError(400, "Provide a JSON object.");
       }
       const params = type === "v1" ? v1Params(payload) : v3Params(payload);
       const workspace = type === "v3"
@@ -139,6 +139,11 @@ export function createRoomHandler(type: RoomType) {
       }
       return json({ room_id: roomId }, 201);
     } catch (error) {
+      if (type === "v3" && error instanceof RequestError && error.message === "This preset name is already used.") {
+        return json({
+          error: "The preset exists. You can go to workspace->select classroom->preset select->create room (it takes 2 seconds)",
+        }, 409);
+      }
       if (error instanceof RequestError) return json({ error: error.message }, error.status);
       return json({ error: "Could not complete the room import." }, 502);
     }

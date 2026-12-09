@@ -181,7 +181,7 @@ dashboard, open **Edge Functions → Secrets** and save it as
 `PLOUF_ROOM_IMPORT_SECRET`. Both import endpoints use this value.
 Deploy with `python3 sync_supabase.py`.
 
-Run `python3 scripts/import_room.py room.json`. The client prompts for the
+Run `python3 scripts/import_room.py v1 room.json` or `python3 scripts/import_room.py v3 room.json`. The client prompts for the
 endpoint secret and each mode’s password if omitted. It prints the new room ID.
 Keep the secrets and passwords out of committed payload files.
 
@@ -189,7 +189,6 @@ V1 payload for `POST /functions/v1/create-room-v1`:
 
 ```json
 {
-  "type": "v1",
   "theme": "forest",
   "password": "your-host-password",
   "questions": [
@@ -202,7 +201,6 @@ V3 payload for `POST /functions/v1/create-room-v3`:
 
 ```json
 {
-  "type": "v3",
   "workspace_name": "My workspace",
   "classroom": {"name": "Class A"},
   "preset": {
@@ -216,8 +214,12 @@ V3 payload for `POST /functions/v1/create-room-v3`:
 
 For V3, `classroom.name` reuses a classroom in the chosen workspace when the
 name matches (ignoring case and outer spaces), or creates one when it is missing.
-You can also select a classroom or preset by supplying `{"id": "<uuid>"}` in
-the corresponding field. V3 uses an existing workspace. Both versions use the same question format
+You can also select a classroom by supplying `{"id": "<uuid>"}` in the
+classroom field. If the preset already exists in the workspace, the endpoint
+returns HTTP 409 with this message and creates neither a room nor a classroom:
+
+> The preset exists. You can go to workspace->select classroom->preset select->create room (it takes 2 seconds)
+ V3 uses an existing workspace. Both versions use the same question format
 (`Q`, `C`, `W1`, `W2`, `W3`).
 
 Direct HTTP callers must send the shared secret in `X-Plouf-Import-Secret`.
