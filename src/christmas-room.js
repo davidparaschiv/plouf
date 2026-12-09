@@ -10,6 +10,7 @@ const gameErrors = {
   "The tree is closed.": "treeClosed",
   "Choose an ornament and a Christmas message.": "treePickMessage",
   "Choose a Christmas message.": "treePickMessage",
+  "Use a title between 1 and 60 characters.": "treeTitleLength",
   "The tree room is full.": "treeFull",
   "You already added an ornament.": "treeAlreadyDecorated",
   "The remaining spots are reserved for guests.": "treeReserved",
@@ -69,7 +70,13 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
         alternate: `<button class="back" data-tree-action="create" style="margin:20px 0 0">${t("create")}</button>`,
       });
     } else {
-      app.innerHTML = `<section class="panel quiz-host-panel">${back()}<h2>${t("treeTitle")}</h2><form class="stack" data-tree-form="create">${roomNameInput()}<div><label for="password">${t("password")}</label><input id="password" type="password" name="password" required minlength="4" placeholder="${t("passwordHint")}" autocomplete="new-password"></div>${error()}<button class="primary wide" type="submit">${t("create")}</button></form><button class="back" data-tree-action="open" style="margin:20px 0 0">${t("existing")}</button></section>`;
+      app.innerHTML = `<section class="panel quiz-host-panel">${back()}<h2>${t("treeTitle")}</h2>
+        <form class="stack" data-tree-form="create">
+          <div><label for="tree-title">${t("treeRoomTitle")}</label><input id="tree-title" name="title" type="text" required maxlength="60" placeholder="${t("treeTitle")}"></div>
+          ${roomNameInput()}
+          <div><label for="password">${t("password")}</label><input id="password" type="password" name="password" required minlength="4" placeholder="${t("passwordHint")}" autocomplete="new-password"></div>
+          ${error()}<button class="primary wide" type="submit">${t("create")}</button>
+        </form><button class="back" data-tree-action="open" style="margin:20px 0 0">${t("existing")}</button></section>`;
     }
   }
 
@@ -137,7 +144,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     setAtmosphere(waiting ? "christmas" : "");
     const heading = `<div class="tree-heading">
       ${waiting ? `<p class="eyebrow">${esc(room)}</p>` : ""}
-      <h1>${t("treeTitle")}</h1>
+      <h1>${esc(state.title ?? t("treeTitle"))}</h1>
       ${waiting ? '<p data-tree-status></p>' : ""}
     </div>`;
     if (waiting) {
@@ -302,7 +309,9 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
         form.closest("dialog").close();
         await fetchTree();
       } else {
-        const code = kind === "create" ? await call("create_tree_room", { p_password: fields.get("password"), p_name: fields.get("name") }) : roomCode(fields.get("room"));
+        const code = kind === "create" ? await call("create_tree_room", {
+          p_password: fields.get("password"), p_name: fields.get("name"), p_title: fields.get("title").trim()
+        }) : roomCode(fields.get("room"));
         if (kind === "guest") await call("join_tree_room", { p_room: code, p_character: selected, p_name: fields.get("name") });
         if (kind === "open") await call("unlock_tree_room", { p_room: code, p_password: fields.get("password") });
         if (activeEpoch !== epoch) return;

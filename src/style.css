@@ -1426,7 +1426,7 @@ body.tree-interior {
 .tree-room .back { display:block; }
 .tree-heading { display:block; padding:16px 20px; margin:0 auto 13px; border-radius:24px;
   color:#361d1e; background:#fff0ddf2; box-shadow:0 12px 32px #24110f38; }
-.tree-heading h1 { font-size:clamp(28px,6vw,48px); line-height:1; color:#81323c; margin:.16em 0; }
+.tree-heading h1 { font-size:clamp(28px,6vw,48px); line-height:1; color:#81323c; margin:.16em 0; overflow-wrap:anywhere; }
 .tree-heading p { margin:.3em 0; }
 .tree-lobby-roster { min-height:180px; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; gap:9px;
   padding:18px; margin-bottom:16px; border-radius:24px; background:#ffffffbb; border:1px solid #ffffffdd; }
