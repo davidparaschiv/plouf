@@ -126,9 +126,11 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
 
   function drawRoom() {
     const waiting = state.phase === "waiting";
-    document.body.style.setProperty("--tree-lobby-wide", `url("${asset("christmas.png")}")`);
-    document.body.style.setProperty("--tree-lobby-portrait", `url("${asset("christmas-mobile.png")}")`);
-    document.body.style.setProperty("--tree-cabin", `url("${asset(treeCabinFile)}")`);
+    // Stylesheet-relative URLs would resolve from the compiled CSS in assets/.
+    const backgroundUrl = file => `url("${new URL(asset(file), document.baseURI).href}")`;
+    document.body.style.setProperty("--tree-lobby-wide", backgroundUrl("christmas.png"));
+    document.body.style.setProperty("--tree-lobby-portrait", backgroundUrl("christmas-mobile.png"));
+    document.body.style.setProperty("--tree-cabin", backgroundUrl(treeCabinFile));
     document.body.classList.toggle("tree-lobby", waiting);
     document.body.classList.toggle("tree-interior", !waiting);
     music.setTrack("christmas");
