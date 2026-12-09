@@ -1,3 +1,4 @@
+import { guestJoinPanel, hostJoinPanel, roomCode, roomDigits, roomNameInput } from "./room-join-forms.js";
 import { rpc } from "./api.js";
 import { errorText, locale, t } from "./i18n.js";
 import { themeCharacters } from "./characters.js";
@@ -18,13 +19,10 @@ const gameErrors = {
 
 export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosphere, onExit }) {
   let view, room, selected, state, timer, stage, epoch = 0, pending = false;
-  let lastDecor = "", nextPoll = 0, appliedPoll = 0;
+  let lastDecor = "", nextPoll = 0, appliedPoll = 0, foundRoom = "";
   const back = () => `<button class="back" data-tree-action="back">${t("back")}</button>`;
   const error = () => '<p class="error tree-error" role="alert" hidden></p>';
   const call = async (name, args) => (await rpc(name, args)).data;
-  const roomInput = () => `<label>${t("roomId")}<span class="room-number-input"><span>PID-</span><input name="room" inputmode="numeric" pattern="[0-9]+" required value="${room.replace(/\D/g, "")}" placeholder="10020"></span></label>`;
-  const nameInput = () => `<label>${t("yourName")}<input name="name" required maxlength="32" autocomplete="nickname"></label>`;
-  const passwordInput = creating => `<label>${t("password")}<input type="password" name="password" required minlength="4" autocomplete="${creating ? "new-password" : "current-password"}"></label>`;
   const showError = failure => {
     const target = app.querySelector("dialog[open] .tree-error") ?? app.querySelector(".tree-error");
     if (target) {
@@ -41,6 +39,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     view = null;
     state = null;
     lastDecor = "";
+    foundRoom = "";
     pending = false;
     document.body.classList.remove("tree-lobby", "tree-interior");
   }
@@ -58,11 +57,48 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
       app.innerHTML = `<section class="panel">${back()}<h1>${t("treeTitle")}</h1><p>${t("treeIntro")}</p><div class="roles">${["guest", "host"].map(role => `<button class="role ${role}" data-tree-action="${role}"><span class="symbol"><img alt="" src="${asset("role-" + role + ".png")}"></span><strong>${t(role)}</strong></button>`).join("")}</div></section>`;
       return;
     }
-    const guest = view === "guest";
-    const creating = view === "create";
-    const createOrOpen = creating ? "open" : "create";
-    const characters = guest ? `<div><span class="field-label">${t("chooseCharacter")}</span><div class="characters">${themeCharacters("christmas").map(character => `<button class="character ${selected === character.id ? "selected" : ""}" type="button" data-tree-character="${character.id}" aria-pressed="${selected === character.id}">${avatar(character.id)}<span>${esc(character.name[locale()])}</span></button>`).join("")}</div></div>` : "";
-    app.innerHTML = `<section class="panel">${back()}<h1>${t("treeTitle")}</h1><form class="stack" data-tree-form="${view}">${creating ? "" : roomInput()}${guest || creating ? nameInput() : ""}${guest ? characters : passwordInput(creating)}${error()}<button class="primary wide">${t(guest ? "join" : creating ? "create" : "enter")}</button></form>${guest ? "" : `<button class="back" data-tree-action="${createOrOpen}">${t(creating ? "existing" : "create")}</button>`}</section>`;
+    if (view === "guest") {
+      app.innerHTML = guestJoinPanel({
+        back: back(), attributes: 'data-tree-form="guest"', room,
+        findAction: 'data-tree-action="find-room"', characters: characterPicker(), error: error(),
+      });
+    } else if (view === "open") {
+      app.innerHTML = hostJoinPanel({
+        back: back(), attributes: 'data-tree-form="open"', room, error: error(),
+        alternate: `<button class="back" data-tree-action="create" style="margin:20px 0 0">${t("create")}</button>`,
+      });
+    } else {
+      app.innerHTML = `<section class="panel quiz-host-panel">${back()}<h2>${t("treeTitle")}</h2><form class="stack" data-tree-form="create">${roomNameInput()}<div><label for="password">${t("password")}</label><input id="password" type="password" name="password" required minlength="4" placeholder="${t("passwordHint")}" autocomplete="new-password"></div>${error()}<button class="primary wide" type="submit">${t("create")}</button></form><button class="back" data-tree-action="open" style="margin:20px 0 0">${t("existing")}</button></section>`;
+    }
+  }
+
+  function characterPicker() {
+    if (!foundRoom) return `<p class="muted">${t("roomFirst")}</p>`;
+    const characters = themeCharacters("christmas");
+    return `<div><span class="field-label">${t("chooseCharacter")} · ${t("christmas")}</span><div class="characters">${characters.map(character => `<button class="character ${selected === character.id ? "selected" : ""}" type="button" data-tree-character="${character.id}" aria-pressed="${selected === character.id}">${avatar(character.id)}<span>${esc(character.name[locale()])}</span></button>`).join("")}</div></div>`;
+  }
+
+  async function findRoom(button) {
+    const form = button.closest("form");
+    const input = form.elements.room;
+    const code = roomCode(input.value);
+    const feedback = form.querySelector(".tree-error");
+    feedback.hidden = true;
+    if (!code) { input.reportValidity(); return; }
+    button.disabled = true;
+    try {
+      const info = await call("room_info", { p_room: code });
+      if (!form.isConnected || roomCode(input.value) !== code) return;
+      if (info.type !== "tree") throw Error(`Room has other type: ${(info.type || "v1").toUpperCase()}`);
+      room = foundRoom = code;
+      form.querySelector("#character-picker").innerHTML = characterPicker();
+      feedback.textContent = info.can_join ? "" : t("notOpen");
+      feedback.hidden = !!info.can_join;
+    } catch (failure) {
+      if (form.isConnected && roomCode(input.value) === code) showError(failure);
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function fetchTree() {
@@ -158,7 +194,21 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
   }
 
   app.addEventListener("input", event => {
-    if (view && event.target.name === "room") event.target.value = event.target.value.replace(/\D/g, "");
+    const input = event.target;
+    if (!["guest", "open"].includes(view) || input.name !== "room") return;
+    const digits = roomDigits(input.value);
+    if (input.value !== digits) {
+      const caret = roomDigits(input.value.slice(0, input.selectionStart ?? input.value.length)).length;
+      input.value = digits;
+      input.setSelectionRange(caret, caret);
+    }
+    const form = input.form;
+    form.querySelector(".tree-error").hidden = true;
+    if (view === "guest" && foundRoom && roomCode(digits) !== foundRoom) {
+      foundRoom = "";
+      selected = themeCharacters("christmas")[0]?.id;
+      form.querySelector("#character-picker").innerHTML = characterPicker();
+    }
   });
 
   app.addEventListener("submit", async event => {
@@ -181,7 +231,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
         form.closest("dialog").close();
         await fetchTree();
       } else {
-        const code = kind === "create" ? await call("create_tree_room", { p_password: fields.get("password"), p_name: fields.get("name") }) : `PID-${fields.get("room")}`;
+        const code = kind === "create" ? await call("create_tree_room", { p_password: fields.get("password"), p_name: fields.get("name") }) : roomCode(fields.get("room"));
         if (kind === "guest") await call("join_tree_room", { p_room: code, p_character: selected, p_name: fields.get("name") });
         if (kind === "open") await call("unlock_tree_room", { p_room: code, p_password: fields.get("password") });
         if (activeEpoch !== epoch) return;
@@ -216,6 +266,7 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     const spot = event.target.closest("[data-tree-slot]");
     if (spot && !spot.disabled) { openSpot(Number(spot.dataset.treeSlot)); return; }
     const action = event.target.closest("[data-tree-action]")?.dataset.treeAction;
+    if (action === "find-room") return findRoom(event.target.closest("button"));
     if (action === "back") {
       if (view === "roles" || view === "room") onExit();
       else { view = "roles"; drawForm(); }

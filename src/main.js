@@ -1,3 +1,4 @@
+import { guestJoinPanel, hostJoinPanel, roomCode as guestRoomCode, roomDigits } from "./room-join-forms.js";
 import { createChristmasRooms } from "./christmas-room.js";
 import "./style.css";
 import {createBallRooms} from "./pass-the-ball.js";
@@ -129,14 +130,13 @@ function characterPicker() {
   if (!group.length) return `<p class="muted">${t("roomFirst")}</p>`;
   return `<div><span class="field-label">${t("chooseCharacter")}${usesPlush(guestRoom)?'':' · '+t(guestRoom.theme)}</span><div class="characters ${usesPlush(guestRoom)?'plush-characters':''}">${group.map((c) => `<button type="button" class="character ${c.id === selected ? "selected" : ""}" data-character="${c.id}" aria-pressed="${c.id === selected}">${avatar(c.id)}<span>${esc(c.name[locale()])}</span></button>`).join("")}</div></div>`;
 }
-const roomDigits = value => String(value ?? '').replace(/\D/g, '');
-const guestRoomCode = value => roomDigits(value) ? `PID-${roomDigits(value)}` : '';
-function roomNumberInput() {
-  return `<div class="room-number-input"><span id="room-prefix">PID-</span><input id="room" name="room" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" required value="${roomDigits(roomId)}" placeholder="10020" aria-describedby="room-prefix" autocomplete="off" spellcheck="false"></div>`;
-}
 function guestForm() {
   currentView = "guest";
-  app.innerHTML = `<section class="panel guest-join-panel">${back()}<h2>${t("entrance")}</h2><p class="muted">${t("entranceNote")}</p><form id="guest-form" class="stack"><div><label for="room">${t("roomId")}</label><div class="room-lookup">${roomNumberInput()}<button type="button" class="secondary" data-action="find-room">${t("checkRoom")}</button></div></div><div><label for="name">${t("yourName")}</label><input id="name" name="name" type="text" required maxlength="32" placeholder="${t("namePlaceholder")}" autocomplete="nickname"></div><div id="character-picker">${characterPicker()}</div><p class="error" id="form-error" hidden></p><button class="primary wide" type="submit" >${t("join")}</button></form></section>`;
+  app.innerHTML = guestJoinPanel({
+    back: back(), attributes: 'id="guest-form"', room: roomId,
+    findAction: 'data-action="find-room"', characters: characterPicker(),
+    error: '<p class="error" id="form-error" hidden></p>',
+  });
 }
 async function refreshGuestRoom(room) {
   const {data}=await call('room_info',{p_room:room});
@@ -253,7 +253,10 @@ function openUploadGuide(action) {
 }
 function unlockForm() {
   currentView = "unlock";
-  app.innerHTML = `<section class="panel">${back()}<h2>${t("welcomeHost")}</h2><form id="unlock-form" class="stack"><div><label for="room">${t("roomId")}</label>${roomNumberInput()}</div><div><label for="password">${t("password")}</label><input type="password" id="password" name="password" required minlength="4" autocomplete="current-password"></div><p class="error" id="form-error" hidden></p><button type="submit" class="primary">${t("enter")}</button></form></section>`;
+  app.innerHTML = hostJoinPanel({
+    back: back(), attributes: 'id="unlock-form"', room: roomId,
+    error: '<p class="error" id="form-error" hidden></p>',
+  });
 }
 function updateLanguageControls() {
   document.title=t("pageTitle");
