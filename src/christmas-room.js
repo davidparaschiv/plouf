@@ -223,9 +223,41 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     if (ornament) {
       dialog.innerHTML = `<img class="tree-ornament-icon" src="${asset(slot === "star" ? treeTopperFile : treeOrnamentFiles[ornament.kind])}" alt=""><h2 class="tree-message">${esc(ornament.message)}</h2><button class="secondary" data-tree-action="close">${t("back")}</button>`;
     } else {
-      dialog.innerHTML = `<form class="stack" data-tree-form="${addStar ? "star" : "ornament"}" data-slot="${slot}"><h2>${t(addStar ? "treeStar" : "treeAdd")}</h2>${addStar ? "" : `<fieldset><legend>${t("treeOrnament")}</legend><div class="tree-ornament-picker">${treeOrnamentFiles.map((file, kind) => `<label title="${t("treeKind" + kind)}"><input type="radio" name="kind" value="${kind}" aria-label="${t("treeKind" + kind)}" ${kind === 0 ? "checked" : ""}><img src="${asset(file)}" alt=""></label>`).join("")}</div></fieldset>`}<label>${t("treeMessage")}<select name="message" required><option value="">${t("treePickMessage")}</option>${state.messages.map(message => `<option value="${esc(message)}">${esc(message)}</option>`).join("")}</select></label>${error()}<button class="primary">${t("treeAttach")}</button><button type="button" class="back" data-tree-action="close">${t("back")}</button></form>`;
+      const picker = `<fieldset data-tree-ornament-step>
+        <legend>${t("treeOrnament")}</legend>
+        <div class="tree-ornament-picker">
+          ${treeOrnamentFiles.map((file, kind) => `<label title="${t("treeKind" + kind)}"><input type="radio" name="kind" value="${kind}" aria-label="${t("treeKind" + kind)}" ${kind === 0 ? "checked" : ""}><img src="${asset(file)}" alt=""></label>`).join("")}
+        </div>
+      </fieldset>`;
+      dialog.innerHTML = `<form class="stack" data-tree-form="${addStar ? "star" : "ornament"}" data-slot="${slot}" data-step="${addStar ? "message" : "ornament"}">
+        <h2 data-tree-step-title>${t(addStar ? "treeStar" : "treeChooseOrnament")}</h2>
+        ${addStar ? "" : picker}
+        <label data-tree-message-step ${addStar ? "" : "hidden"}>${t("treeMessage")}
+          <select name="message" required ${addStar ? "" : "disabled"}>
+            <option value="">${t("treePickMessage")}</option>
+            ${state.messages.map(message => `<option value="${esc(message)}">${esc(message)}</option>`).join("")}
+          </select>
+        </label>
+        ${error()}
+        <button class="primary" type="submit">${t(addStar ? "treeStar" : "treeNext")}</button>
+        <button type="button" class="back" data-tree-action="${addStar ? "close" : "ornament-back"}">${t("back")}</button>
+      </form>`;
     }
     dialog.showModal();
+  }
+
+  function setOrnamentStep(form, step) {
+    const choosingMessage = step === "message";
+    form.dataset.step = step;
+    form.querySelector("[data-tree-ornament-step]").hidden = choosingMessage;
+    form.querySelector("[data-tree-message-step]").hidden = !choosingMessage;
+    form.querySelector("[data-tree-step-title]").textContent = t(choosingMessage ? "treeChooseMessage" : "treeChooseOrnament");
+    form.querySelector(".tree-error").hidden = true;
+    form.querySelector(".primary").textContent = t(choosingMessage ? "treeAdd" : "treeNext");
+    const message = form.elements.message;
+    message.disabled = !choosingMessage;
+    if (choosingMessage) message.focus();
+    else form.querySelector('input[name="kind"]:checked')?.focus();
   }
 
   app.addEventListener("input", event => {
@@ -251,10 +283,14 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     if (!form.matches("[data-tree-form]")) return;
     event.preventDefault();
     if (pending) return;
+    const kind = form.dataset.treeForm;
+    if (kind === "ornament" && form.dataset.step === "ornament") {
+      setOrnamentStep(form, "message");
+      return;
+    }
     pending = true;
     const activeEpoch = epoch;
     const fields = new FormData(form);
-    const kind = form.dataset.treeForm;
     const button = form.querySelector(".primary");
     button.disabled = true;
     try {
@@ -311,7 +347,11 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     } else if (action === "left" || action === "right") stage?.rotate(action === "left" ? -1 : 1);
     else if (action === "star" && state.host && state.ready) openSpot("star", true);
     else if (action === "view-star" && state.star) openSpot("star");
-    else if (action === "close") app.querySelector(".tree-dialog")?.close();
+    else if (action === "ornament-back" && !pending) {
+      const form = event.target.closest("form");
+      if (form.dataset.step === "message") setOrnamentStep(form, "ornament");
+      else form.closest("dialog").close();
+    } else if (action === "close") app.querySelector(".tree-dialog")?.close();
     else if (action === "copy") {
       try { await navigator.clipboard.writeText(location.href); } catch { app.querySelector(".share input")?.select(); }
     } else if (action === "start" && !pending) {

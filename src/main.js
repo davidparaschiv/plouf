@@ -356,9 +356,16 @@ async function preload(type) {
   if(versionLoads.has(type))return versionLoads.get(type);
   currentView='loading';
   app.innerHTML = `<section class="loader"><h2>${t("loadingTitle")}</h2><div class="loader-track" role="progressbar" aria-label="${t("loading")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="loader-fill" style="width:0%"></div></div><p>${t("loading")}</p></section>`;
-  const images=[...(type==='tree'?roomCharacters({theme:'christmas'}):characters.filter(c=>type==='v1'?c.id<40:c.id>=40)).map(c=>c.file),
-    ...(type==='v1'?themes.flatMap(({id})=>[`${id}.png`,`${id}-mobile.png`]):type==='v2'?Object.values(V2_BACKGROUNDS):type==='tree'?['christmas.png','christmas-mobile.png',treeCabinFile,treeFirFile,...treeOrnamentFiles,treeTopperFile,...treeGiftFiles]:['volleyball-v3.svg']),
-    'role-guest.png','role-host.png','medal-gold.svg','medal-silver.svg','medal-bronze.svg'];
+  const portraits = type === "tree"
+    ? roomCharacters({ theme: "christmas" })
+    : characters.filter(character => type === "v1" ? character.id < 40 : character.id >= 40);
+  const sceneImages = type === "tree"
+    ? [matchMedia("(orientation: portrait)").matches ? "christmas-mobile.png" : "christmas.png", treeCabinFile, treeFirFile, ...treeOrnamentFiles, treeTopperFile, ...treeGiftFiles]
+    : type === "v1"
+      ? themes.flatMap(({ id }) => [`${id}.png`, `${id}-mobile.png`])
+      : type === "v2" ? Object.values(V2_BACKGROUNDS) : ["volleyball-v3.svg"];
+  const images = [...portraits.map(character => character.file), ...sceneImages, "role-guest.png", "role-host.png"];
+  if (type !== "tree") images.push("medal-gold.svg", "medal-silver.svg", "medal-bronze.svg");
   const tracks=MUSIC_TRACKS.filter(track=>type==='v1'||(type==='tree'?['lobby','christmas'].includes(track):['lobby','forest','podium'].includes(track)));
   const total=images.length+tracks.length;let done=0;
   const loaded=()=>{const progress=Math.round(++done/total*100);document.querySelector('.loader-fill')?.style.setProperty('width',`${progress}%`);document.querySelector('.loader-track')?.setAttribute('aria-valuenow',progress);};
