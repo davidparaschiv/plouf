@@ -3,7 +3,7 @@ import { rpc } from "./api.js";
 import { errorText, locale, t } from "./i18n.js";
 import { themeCharacters } from "./characters.js";
 import { mountChristmasTree } from "./christmas-tree-stage.js";
-import { treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
+import { treeCabinFile, treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
 
 const gameErrors = {
   "This room is not accepting guests.": "notOpen",
@@ -128,14 +128,48 @@ export function createChristmasRooms({ app, esc, avatar, music, asset, setAtmosp
     const waiting = state.phase === "waiting";
     document.body.style.setProperty("--tree-lobby-wide", `url("${asset("christmas.png")}")`);
     document.body.style.setProperty("--tree-lobby-portrait", `url("${asset("christmas-mobile.png")}")`);
+    document.body.style.setProperty("--tree-cabin", `url("${asset(treeCabinFile)}")`);
     document.body.classList.toggle("tree-lobby", waiting);
     document.body.classList.toggle("tree-interior", !waiting);
     music.setTrack("christmas");
     setAtmosphere(waiting ? "christmas" : "");
-    app.innerHTML = `<section class="tree-room">${back()}<div class="tree-heading"><p class="eyebrow">${esc(room)}</p><h1>${t("treeTitle")}</h1><p data-tree-status></p></div>
-      ${waiting ? `<div class="tree-lobby-roster" data-tree-roster></div>${state.host ? `<div class="share"><input readonly type="text" aria-label="${t("roomId")}" value="${esc(location.href)}"><button class="secondary" data-tree-action="copy">${t("copy")}</button></div><button class="primary" data-tree-action="start">${t("treeStart")}</button>` : ""}` : `<div class="tree-frame"><div class="tree-stage"><div class="tree-canvas" aria-hidden="true"></div><button type="button" class="tree-star-spot" data-tree-action="view-star" aria-label="${t("treeViewStar")}" hidden><span class="tree-name-label" aria-hidden="true"></span></button>${Array.from({ length: 35 }, (_, slot) => `<button type="button" class="tree-slot" data-tree-slot="${slot}" hidden><span class="tree-slot-mark" aria-hidden="true">+</span><span class="tree-name-label" aria-hidden="true" hidden></span></button>`).join("")}</div><div class="tree-controls"><button class="tree-arrow" data-tree-action="left" aria-label="${t("treeLeft")}">←</button><span data-tree-count></span><button class="tree-arrow" data-tree-action="right" aria-label="${t("treeRight")}">→</button></div></div>
-        ${state.host ? '<div class="room-actions"><button class="primary" data-tree-action="star"></button></div>' : ""}<dialog class="tree-dialog"></dialog>`}
-      ${error()}</section>`;
+    const heading = `<div class="tree-heading">
+      ${waiting ? `<p class="eyebrow">${esc(room)}</p>` : ""}
+      <h1>${t("treeTitle")}</h1>
+      ${waiting ? '<p data-tree-status></p>' : ""}
+    </div>`;
+    if (waiting) {
+      app.innerHTML = `<section class="tree-room">${back()}${heading}
+        <div class="tree-lobby-roster" data-tree-roster></div>
+        ${state.host ? `<div class="share"><input readonly type="text" aria-label="${t("roomId")}" value="${esc(location.href)}"><button class="secondary" data-tree-action="copy">${t("copy")}</button></div><button class="primary" data-tree-action="start">${t("treeStart")}</button>` : ""}
+        ${error()}
+      </section>`;
+    } else {
+      app.innerHTML = `<section class="tree-room">
+        <div class="tree-frame">
+          ${heading}
+          <div class="tree-stage">
+            <div class="tree-canvas" aria-hidden="true"></div>
+            <button type="button" class="tree-star-spot" data-tree-action="view-star" aria-label="${t("treeViewStar")}" hidden><span class="tree-name-label" aria-hidden="true"></span></button>
+            ${Array.from({ length: 35 }, (_, slot) => `<button type="button" class="tree-slot" data-tree-slot="${slot}" hidden><span class="tree-slot-mark" aria-hidden="true">+</span><span class="tree-name-label" aria-hidden="true" hidden></span></button>`).join("")}
+          </div>
+          <div class="tree-floor-controls">
+            ${error()}
+            <div class="tree-controls">
+              <button class="tree-arrow" data-tree-action="left" aria-label="${t("treeLeft")}">←</button>
+              <div class="tree-progress"><strong data-tree-count></strong><span data-tree-status></span></div>
+              <button class="tree-arrow" data-tree-action="right" aria-label="${t("treeRight")}">→</button>
+            </div>
+            <div class="tree-room-footer">
+              ${back()}
+              <span class="tree-room-code">${esc(room)}</span>
+              ${state.host ? '<div class="room-actions"><button class="primary" data-tree-action="star"></button></div>' : ""}
+            </div>
+          </div>
+          <dialog class="tree-dialog"></dialog>
+        </div>
+      </section>`;
+    }
     if (!waiting) stage = mountChristmasTree(app.querySelector(".tree-stage"), asset);
     refreshRoom();
   }

@@ -1,24 +1,26 @@
 import Phaser from "phaser";
 
-import { treeGiftFiles, treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
+import { treeFirFile, treeGiftFiles, treeOrnamentFiles, treeTopperFile } from "./tree-decorations.js";
+
 const width = 480;
-const height = 560;
-const rows = [{ y: 145, radius: 48 }, { y: 216, radius: 80 }, { y: 289, radius: 112 },
-  { y: 364, radius: 142 }, { y: 438, radius: 170 }];
+const height = 852;
+const centerX = 294;
+const treeTop = 129;
+const treeWidth = 362;
+const treeHeight = 510;
+const floorY = treeTop + treeHeight;
+const rows = [
+  { y: 233, radius: 50 }, { y: 306, radius: 70 }, { y: 376, radius: 94 },
+  { y: 449, radius: 120 }, { y: 515, radius: 150 },
+];
 
 // Five wrapping designs, each placed twice across the back and front rows.
 const gifts = [
-  [0,104,493,67,61,-.08], [3,167,490,82,63,.02], [1,236,495,61,72,-.03],
-  [4,293,490,63,69,.07], [2,362,496,76,59,.08],
-  [2,119,523,71,55,-.12], [4,181,524,57,58,-.06], [0,240,526,63,57,.03],
-  [3,301,523,78,56,-.03], [1,366,525,59,61,.10],
+  [0,169,609,92,98,-.10], [1,247,615,85,76,.025], [4,325,618,88,84,-.025],
+  [0,387,604,85,103,.10], [2,136,655,84,72,-.06],
+  [3,199,653,92,78,.06], [4,247,671,71,68,-.08],
+  [1,287,642,66,66,.08], [3,326,660,88,80,-.035], [2,382,656,90,81,.06],
 ];
-
-function polygon(graphics, coordinates, color, alpha = 1) {
-  graphics.fillStyle(color, alpha).beginPath().moveTo(coordinates[0][0], coordinates[0][1]);
-  for (const [x, y] of coordinates.slice(1)) graphics.lineTo(x, y);
-  graphics.closePath().fillPath();
-}
 
 export function mountChristmasTree(stage, asset) {
   const buttons = [...stage.querySelectorAll("[data-tree-slot]")];
@@ -32,16 +34,22 @@ export function mountChristmasTree(stage, asset) {
     preload() {
       treeOrnamentFiles.forEach((file, kind) => this.load.image(`ornament-${kind}`, asset(file)));
       this.load.image("tree-topper", asset(treeTopperFile));
+      this.load.image("tree-fir", asset(treeFirFile));
       treeGiftFiles.forEach((file, index) => this.load.image(`gift-${index}`, asset(file)));
     }
 
     create() {
-      this.branchArt = this.add.graphics();
-      for (const [index, x, y, giftWidth, giftHeight, angle] of gifts) {
-        this.add.image(x, y, `gift-${index}`).setDisplaySize(giftWidth, giftHeight).setRotation(angle);
+      const shadow = this.add.graphics();
+      for (let layer = 6; layer > 0; layer--) {
+        shadow.fillStyle(0x301909, .065).fillEllipse(centerX, floorY + 27, 249 + layer * 13, 30 + layer * 6);
       }
-      this.frontArt = this.add.graphics();
-      this.topper = this.add.image(240, 57, "tree-topper").setDisplaySize(86, 86);
+      this.fir = this.add.image(centerX, treeTop, "tree-fir").setOrigin(.5, 0).setDisplaySize(treeWidth, treeHeight);
+      this.garlands = this.add.graphics();
+      for (const [index, x, y, giftWidth, giftHeight, rotation] of gifts) {
+        this.add.image(x, y, `gift-${index}`).setDisplaySize(giftWidth, giftHeight).setRotation(rotation);
+      }
+      this.topperGlow = this.add.graphics();
+      this.topper = this.add.image(centerX, treeTop, "tree-topper").setDisplaySize(74, 74);
       this.ornamentSprites = buttons.map(() => this.add.image(0, 0, "ornament-0").setVisible(false));
       this.draw();
     }
@@ -54,61 +62,37 @@ export function mountChristmasTree(stage, asset) {
     }
 
     draw() {
-      const art = this.branchArt.clear();
-      const front = this.frontArt.clear();
-      art.fillStyle(0x26130e, .46).fillEllipse(240, 512, 385, 51);
-      art.fillStyle(0x643a27).fillRoundedRect(224, 438, 32, 71, 8);
-      art.fillStyle(0x9d6943).fillRoundedRect(231, 441, 7, 64, 3);
+      const garlands = this.garlands.clear();
+      const glow = this.topperGlow.clear();
+      this.fir.setDisplaySize(treeWidth + Math.sin(angle) * 7, treeHeight);
 
-      for (let tier = 4; tier >= 0; tier--) {
-        const { y, radius } = rows[tier];
-        const root = y - 96;
-        const skirt = y + 33;
-        const dark = [0x104735, 0x104333, 0x0b382a, 0x0a3227, 0x082b21][tier];
-        const outline = [[240, root], [240 + radius * .57, y - 25], [240 + radius, skirt],
-          [240 + radius * .77, skirt + 7], [240 + radius * .62, skirt + 3], [240 + radius * .38, skirt + 13],
-          [240, skirt + 9], [240 - radius * .4, skirt + 13], [240 - radius * .64, skirt + 4],
-          [240 - radius * .81, skirt + 7], [240 - radius, skirt], [240 - radius * .54, y - 27]];
-        polygon(art, outline, dark);
-        polygon(art, [[240, root], [240, skirt + 9], [240 - radius * .4, skirt + 13],
-          [240 - radius, skirt], [240 - radius * .54, y - 27]], 0x2d8460, .30);
-
-        for (let index = 0; index < 38; index++) {
-          const phase = index * 2.399 + angle;
-          const depth = Math.cos(phase);
-          if (depth < .03) continue;
-          const spread = .3 + (index % 9) * .075;
-          const x = 240 + Math.sin(phase) * radius * spread;
-          const twigY = y - 23 + (index % 8) * 7;
-          const direction = x < 240 ? -1 : 1;
-          art.lineStyle(2, index % 3 ? 0x75b78f : 0x154b38, .20 + depth * .23)
-            .lineBetween(x, twigY, x + direction * (8 + tier * 3), twigY + 9);
-        }
-
-        art.lineStyle(2, 0xc98d52, .66).beginPath().moveTo(240 - radius * .81, y + 13);
+      // Warm light trails stay just beneath their ring of ornaments.
+      for (const { y, radius } of rows) {
+        const cord = portion => ({
+          x: centerX + radius * (2 * portion - 1),
+          y: y + 29 - portion * 21 + Math.sin(portion * Math.PI) * 17,
+        });
+        const start = cord(0);
+        garlands.lineStyle(1.3, 0xf0b95c, .9).beginPath().moveTo(start.x, start.y);
         for (let step = 1; step <= 20; step++) {
-          const portion = step / 20;
-          art.lineTo(240 + radius * .81 * (2 * portion - 1), y + 13 + Math.sin(portion * Math.PI) * 23);
+          const point = cord(step / 20);
+          garlands.lineTo(point.x, point.y);
         }
-        art.strokePath();
-        for (let light = 0; light < 11; light++) {
-          const portion = light / 10;
-          const x = 240 + radius * .81 * (2 * portion - 1);
-          const lightY = y + 13 + Math.sin(portion * Math.PI) * 23;
-          art.fillStyle(0xffbc66, .16).fillCircle(x, lightY, 8);
-          art.fillStyle(0xffe6a1, .95).fillCircle(x, lightY, 2.4);
+        garlands.strokePath();
+        for (let bulb = 0; bulb < 10; bulb++) {
+          const point = cord(((bulb + angle / (Math.PI * 2)) % 10 + 10) % 10 / 10);
+          garlands.fillStyle(0xffbd56, .12).fillCircle(point.x, point.y, 7);
+          garlands.fillStyle(0xffcf6d, .22).fillCircle(point.x, point.y, 4.5);
+          garlands.fillStyle(0xffe6a1).fillCircle(point.x, point.y, 2.2);
         }
       }
 
       this.topper.setVisible(crowned);
       if (crowned) {
         for (let halo = 5; halo > 0; halo--) {
-          front.fillStyle(0xffc864, .06).fillCircle(240, 57, 32 + halo * 8);
+          glow.fillStyle(0xffc864, .06).fillCircle(centerX, treeTop, 28 + halo * 8);
         }
-      } else {
-        front.lineStyle(1, 0xeecf8c, .35).strokeCircle(240, 57, 21);
       }
-
 
       for (const [index, button] of buttons.entries()) {
         const tier = Math.floor(index / 7);
@@ -116,7 +100,7 @@ export function mountChristmasTree(stage, asset) {
         const phase = index % 7 * Math.PI * 2 / 7 + tier * .36 + angle;
         const depth = Math.cos(phase);
         button.hidden = depth < -.06;
-        const x = 240 + Math.sin(phase) * row.radius * .83;
+        const x = centerX + Math.sin(phase) * row.radius * .83;
         const y = row.y - depth * 10;
         button.style.left = `${x / width * 100}%`;
         button.style.top = `${y / height * 100}%`;
@@ -133,7 +117,8 @@ export function mountChristmasTree(stage, asset) {
         if (file && !button.hidden) {
           const key = `ornament-${ornament.kind}`;
           if (sprite.texture.key !== key) sprite.setTexture(key);
-          sprite.setPosition(x, y).setDisplaySize(59, 59).setDepth(2 + depth);
+          const size = 49 + (tier / 4) * 8;
+          sprite.setPosition(x, y).setDisplaySize(size, size).setDepth(2 + depth);
         }
       }
     }
@@ -150,7 +135,7 @@ export function mountChristmasTree(stage, asset) {
       ornaments = new Map(nextOrnaments.map(ornament => [ornament.slot, ornament]));
       crowned = finished;
       const scene = game.scene?.getScenes(true)[0];
-      if (scene?.branchArt) scene.draw();
+      if (scene?.fir) scene.draw();
     },
     destroy() { game.destroy(true); },
   };
