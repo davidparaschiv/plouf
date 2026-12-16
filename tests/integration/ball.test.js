@@ -8,7 +8,7 @@ import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 test('V3 workspace isolation, ball ownership, resets, classroom records and final ranking',async()=>{
  const db=new PGlite({extensions:{unaccent,pgcrypto}});
  try{
- await db.exec(`create role anon; create role authenticated; create schema auth; create schema extensions; create schema storage;
+ await db.exec(`create role anon; create role authenticated; create role service_role; create schema auth; create schema extensions; create schema storage;
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
  grant usage on schema auth,storage to authenticated; grant execute on function auth.uid() to authenticated;
  create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);

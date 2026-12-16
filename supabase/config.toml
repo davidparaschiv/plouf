@@ -25,3 +25,6 @@ verify_jwt = false
 
 [functions.create-room-v3]
 verify_jwt = false
+
+[functions.visit]
+verify_jwt = false
